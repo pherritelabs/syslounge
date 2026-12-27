@@ -194,3 +194,31 @@ test("residents grow and shrink only in the doorway, including a group departure
   assert.equal(departed.size, 6);
   assert.equal(r.bots.length, 0);
 });
+
+test("in the demo, an agent without a session stays open or closed, and rests", () => {
+  for (const opts of [{}, { scene: "busy" }, { scene: "quiet" }, { pc: "laptop" }]) {
+    const first = new Map(snapshot(0, opts).agents.map((a) => [a.agent, a.is_open]));
+    for (let t = 1; t < 180; t++) {
+      for (const a of snapshot(t, opts).agents) assert.equal(a.is_open, first.get(a.agent), `${a.agent} at ${t} s`);
+    }
+  }
+});
+
+test("nobody at rest strolls about while others work, or without a way through", () => {
+  const busy = room();
+  busy.run(30, [work("claude:1")]);
+  const places = new Map(busy.bots.map((b) => [b.key, b.goal]));
+  busy.run(300, [work("claude:1")]);
+  for (const b of busy.bots) assert.equal(b.goal, places.get(b.key), b.key + " left its place");
+
+  const free = room();
+  free.run(30);
+  let walked = 0, late = 0;
+  free.watch = () => {
+    walked += free.bots.filter((b) => !there(b)).length;
+    late = Math.max(late, ...free.bots.map((b) => b.late ?? 0));
+  };
+  free.run(600);
+  assert(walked > 0, "nobody ever strolls");
+  assert(late < 6, "someone was on the way for " + late + " s");
+});

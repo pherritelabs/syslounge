@@ -52,11 +52,11 @@ export function snapshot(t = 0, { scene = "normal", seed = 1, small = false, pc 
     return { key, project: ["Emberfall", "Tidepool", "Iris Vale", "Sundial"][i], activity: quiet ? "waiting" : cycle[phase], since_ms,
     seen_ms: at_ms, steps: history, helpers };
   });
-  // The agents installed on this PC: those with a session are open, the rest
-  // by the seed, so the demo is repeatable.
+  // The agents installed on this PC: those with a session are open, and one
+  // more. That never changes, or a robot would get up and sit down all the time.
   const agents = AGENT_NAMES.slice(0, quiet ? 5 : busy ? 6 : laptop ? 2 : 5).map((agent) => ({
     agent,
-    is_open: live.some((key) => key.split(":")[0] === agent) || (quiet ? false : random() < 0.5)
+    is_open: live.some((key) => key.split(":")[0] === agent) || (!quiet && agent === "hermes")
   }));
   const usage = [...keys.map((session) => ({ session })), { program: "Cirrus" }, { program: "Loomlet" }].map((owner, i) => ({
     owner,

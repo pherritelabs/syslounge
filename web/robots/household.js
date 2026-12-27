@@ -1,5 +1,5 @@
 import { assign } from "./stations.js";
-import { advance, distance } from "./paths.js";
+import { advance, distance, room, shortest } from "./paths.js";
 import { noise } from "./poses.js";
 import { place } from "../feed.js";
 import { DOOR } from "../room/door.js";
@@ -117,12 +117,15 @@ export function household({ bots, plan, walls, instant, create }) {
 }
 
 // The small life of those at rest: each does something every 20 to 60 s,
-// seeded, never two at once. At most one walks for it, and nobody in a
-// crowded room. A robot that gets work simply drops what it was doing.
+// seeded, never two at once. At most one walks for it, and nobody while others
+// work or in a crowded room. A robot that gets work simply drops what it was doing.
 export function smallLife(bots, plan, walls) {
   const due = new Map();
   let walk = null;        // { key, kind, there }
   const resting = (b) => !b.helper && b.type === "lounge" && !b.s && !b.done;
+
+  // Nobody strolls about where others work: it would be in their way.
+  const busy = () => bots.length > 8 || bots.some((b) => b.s && b.type !== "rest");
 
   function greet(t) {
     const b = bots.find((o) => resting(o) && still(o) && !o.life);
@@ -138,7 +141,7 @@ export function smallLife(bots, plan, walls) {
     const walker = walk && bots.find((b) => b.key === walk.key && resting(b));
     if (walk && !walker) walk = null;
     if (walker) {
-      if (off || bots.length > 8) return home(walker);
+      if (off || busy()) return home(walker);
       if (!still(walker)) return;
       if (walk.kind === "swap") walk = null;
       else if (!walk.there) {
@@ -160,10 +163,12 @@ export function smallLife(bots, plan, walls) {
   }
   function start(b, kind, t) {
     const free = (p) => bots.every((o) => o === b || distance(p, o.goal) >= b.radius + o.radius);
-    const spot = bots.length > 8 ? null : kind === "book" ? [SHELF].find(free)
+    const spot = busy() ? null : kind === "book" ? [SHELF].find(free)
       : kind === "swap" ? (b.up ? plan.slots.lounge : [...plan.slots.rest, ...plan.slots.lounge])
         .find((p) => distance(p, b.goal) > 0.5 && free(p)) : null;
-    if (!spot) {
+    // It stays where it is when the others leave it no way through.
+    const others = bots.filter((o) => o !== b && !hidden(o)).map((o) => [o.pos, room(o, b)]);
+    if (!spot || !shortest(b.pos, spot, walls, others)) {
       b.life = { kind: kind === "stretch" ? kind : "head", until: t + 3 };
       return;
     }
