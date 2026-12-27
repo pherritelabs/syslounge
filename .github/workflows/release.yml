@@ -155,6 +155,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" \
+            --repo "$GITHUB_REPOSITORY" \
+            --verify-tag \
             --draft \
             --title "SysLounge $GITHUB_REF_NAME" \
             --generate-notes \
