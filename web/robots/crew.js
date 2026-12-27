@@ -134,13 +134,14 @@ export async function crew(k, d, plan, { instant = false } = {}) {
       b.hit.updateMatrixWorld();
     }
   });
+  // Small life is left out: it is slow, it goes on most of the time that nothing
+  // else does, and it would keep the whole room at the full frame rate.
   bots.lively = () => house.waiting() > 0 || bots.some((b) =>
     distance(b.pos, b.goal) > 1e-3 ||
     b.vis < 1 - 1e-3 ||
     b.type === "door" ||
     (b.exit || 0) > 0 ||
-    Math.abs((b.s && b.type !== "door" ? 1 : 0) - b.mix) > 1e-3 ||
-    Boolean(b.life)
+    Math.abs((b.s && b.type !== "door" ? 1 : 0) - b.mix) > 1e-3
   );
   return bots;
 }
