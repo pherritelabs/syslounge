@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
+  <title>SysLounge</title>
+  <rect y="1" width="16" height="14" rx="2" fill="#e4e6de"/>
+  <rect x="1" y="2" width="14" height="12" rx="1.4" fill="#090f15"/>
+  <path d="M3.5 12 7 8.5 9 6 10 4 M7 8.5 10 7.5 13 7" fill="none" stroke="#fff7da" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

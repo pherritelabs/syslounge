@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SysLounge robots</title>
+<!-- From the project folder: npm install --prefix art/robot && python3 -m http.server 8793, then open /art/robot/preview.html -->
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #161b20; color: #f1f4f4; font: 500 15px/1.4 system-ui, sans-serif; }
+  #ui { position: fixed; left: 0; right: 0; bottom: 0; padding: 14px 18px 18px; display: flex; flex-wrap: wrap; gap: 12px 26px; align-items: center; justify-content: center; background: linear-gradient(#161b2000, #161b20e6 30%); }
+  #ui div { display: flex; gap: 6px; align-items: center; }
+  button { font: inherit; color: #dfe6e8; background: #2a343c; border: 0; border-radius: 6px; padding: 9px 13px; cursor: pointer; }
+  button[aria-pressed=true] { background: #f1f4f4; color: #1a2127; }
+  .c { width: 34px; height: 34px; padding: 0; border-radius: 50%; border: 3px solid transparent; }
+  .c[aria-pressed=true] { border-color: #fff; }
+  input { width: 190px; accent-color: #f1f4f4; }
+</style>
+<script type="importmap">{ "imports": { "three": "./node_modules/three/build/three.module.js", "three/addons/": "./node_modules/three/examples/jsm/" } }</script>
+</head>
+<body>
+<div id="ui">
+  <div id="poses"></div>
+  <div id="colors"></div>
+  <div><label for="load">Load</label><input id="load" type="range" min="0" max="100" value="35"></div>
+  <div><button id="turn" aria-pressed="false">Turn</button><button id="small" aria-pressed="false">Helper size</button></div>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+const $ = (s) => document.querySelector(s);
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(28, 1, 0.1, 100), renderer = new THREE.WebGLRenderer();
+scene.background = new THREE.Color(0x161b20);
+scene.fog = new THREE.Fog(0x161b20, 11, 21);
+renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.shadowMap.enabled = true;
+document.body.prepend(renderer.domElement);
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.45;
+const key = new THREE.DirectionalLight(0xfff0e0, 2.2), rim = new THREE.DirectionalLight(0xbcd6ff, 1.6);
+key.position.set(-5, 8, 7); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); Object.assign(key.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5 }); key.shadow.normalBias = 0.02;
+rim.position.set(4, 6, -8);
+const floor = new THREE.Mesh(new THREE.CircleGeometry(40, 64).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x2c353c, roughness: 0.55 }));
+floor.receiveShadow = true;
+scene.add(key, rim, floor);
+const controls = new OrbitControls(camera, renderer.domElement);
+camera.position.set(2.4, 3.7, 9.6); controls.target.set(0, 1.12, 0); controls.enableDamping = true;
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
+composer.addPass(new RenderPass(scene, camera)); composer.addPass(new UnrealBloomPass(new THREE.Vector2(1, 1), 0.35, 0.5, 1)); composer.addPass(new OutputPass());
+function size() { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(innerWidth, innerHeight); }
+addEventListener('resize', size); size();
+
+const state = { pose: 'Stand', color: '#f0763a', load: 0.35, turn: false, small: false };
+const COLORS = ['#f0763a', '#2fc0ae', '#e8c33c', '#9d86ee', '#79c353', '#df4f55', '#f2f2ee', '#23272b'];
+// joint angles in radians, as the page uses them: [arm l, arm r, leg l, leg r, head nod, arm l out, arm r out]
+const POSES = {
+  Stand: () => [0, 0, 0, 0, 0, 0, 0],
+  Walk: (t) => { const s = Math.sin(t * 8) * 0.85; return [-s, s, s, -s, 0.04, 0, 0]; },
+  Type: (t) => [-1.22 + Math.sin(t * 15) * 0.1, -1.22 + Math.sin(t * 13) * 0.1, 0, 0, 0.1, 0.16, -0.16],
+  Reach: (t) => [-1.05 + Math.sin(t * 1.6) * 0.75, -1.05 + Math.sin(t * 1.6 + 0.5) * 0.75, 0, 0, -0.12, 0.1, -0.1],
+  'Hand up': (t) => [0, -3, 0, 0, -0.08, 0, -0.32 + Math.sin(t * 4) * 0.16],
+  Sit: () => [-0.5, -0.5, -1.5, -1.5, 0.35, 0, 0],
+  Carry: () => [-1.15, -1.15, 0, 0, 0, 0.22, -0.22],
+};
+const robots = [];
+await Promise.all(['claude', 'codex', 'opencode'].map(async (name, i) => {
+  const g = (await new GLTFLoader().loadAsync(`../../web/assets/robot-${name}.glb`)).scene, part = {};
+  g.traverse((o) => {
+    part[o.name] = o;
+    if (!o.isMesh) return;
+    o.material = o.material.clone();
+    const m = o.material, kind = m.name;
+    o.castShadow = kind !== 'glass' && kind !== 'bolt'; o.receiveShadow = kind !== 'glass';
+    if (kind === 'glass') { m.depthWrite = false; m.transparent = true; }
+    if (kind === 'glow') { m.emissive.set('#ffdca8'); m.color.set(0); m.emissiveIntensity = 1.05; }
+  });
+  g.position.x = (i - 1) * 2.2;
+  scene.add(g);
+  robots[i] = { g, part, name, next: 0, seed: i };
+}));
+function tint() {
+  for (const { g } of robots) g.traverse((o) => { const k = o.material?.name; if (k === 'paint') o.material.color.set(state.color); if (k === 'spark' || k === 'bolt') { o.material.color.set(0); o.material.emissive.set(state.color).lerp(new THREE.Color('#fff'), k === 'bolt' ? 0.3 : 0.1); } });
+}
+function press(box, value) { for (const b of $(box).children) b.setAttribute('aria-pressed', b.dataset.v === value); }
+for (const p of Object.keys(POSES)) { const b = document.createElement('button'); b.textContent = p; b.dataset.v = p; b.onclick = () => { state.pose = p; press('#poses', p); }; $('#poses').append(b); }
+for (const c of COLORS) { const b = document.createElement('button'); b.className = 'c'; b.dataset.v = c; b.style.background = c; b.setAttribute('aria-label', `Colour ${c}`); b.onclick = () => { state.color = c; press('#colors', c); tint(); }; $('#colors').append(b); }
+$('#load').oninput = (e) => { state.load = e.target.value / 100; };
+for (const id of ['turn', 'small']) $(`#${id}`).onclick = (e) => { state[id] = !state[id]; e.target.setAttribute('aria-pressed', state[id]); };
+press('#poses', state.pose); press('#colors', state.color); tint();
+
+function draw(ms) {
+  const t = ms / 1000, p = POSES[state.pose](t);
+  for (const r of robots) {
+    const q = r.part;
+    q.arm_l.rotation.set(p[0], 0, p[5]); q.arm_r.rotation.set(p[1], 0, p[6]); q.leg_l.rotation.x = p[2]; q.leg_r.rotation.x = p[3]; q.head.rotation.x = p[4];
+    r.g.position.y = state.pose === 'Sit' ? -0.42 : 0;
+    r.g.scale.setScalar(state.small ? 0.62 : 1);
+    if (state.turn) r.g.rotation.y = t * 0.6;
+    // lightning: more bolts, brighter and jumpier as load rises
+    if (t > r.next) {
+      r.next = t + 0.05 + Math.random() * (0.32 - state.load * 0.24);
+      const many = state.load < 0.02 ? (Math.random() < 0.25 ? 1 : 0) : Math.ceil(state.load * 8);
+      const order = [1, 2, 3, 4, 5, 6, 7, 8].sort(() => Math.random() - 0.5);
+      order.forEach((n, k) => { const b = q[`bolt_${n}`]; b.visible = k < many; b.rotation.z = r.name === 'codex' ? 0 : (Math.random() - 0.5) * 0.6; /* more than this pushes bolts through the glass */ });
+    }
+    const power = 0.7 + state.load * 2.6 + Math.sin(t * 31 + r.seed) * 0.25 * state.load;
+    r.g.traverse((o) => { if (o.material?.name === 'bolt') o.material.emissiveIntensity = power; if (o.material?.name === 'spark') o.material.emissiveIntensity = 0.75 + state.load * 0.7; });
+  }
+  controls.update(); composer.render();
+}
+renderer.setAnimationLoop(draw);
+window.preview = { state, robots, camera, controls, draw, tint, info: renderer.info };
+</script>
+</body>
+</html>

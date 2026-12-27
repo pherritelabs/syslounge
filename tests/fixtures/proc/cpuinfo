@@ -1,0 +1,10 @@
+processor	: 0
+vendor_id	: ExampleVendor
+model		: 1
+model name	: Example Processor 3000
+cpu MHz		: 3000.000
+
+processor	: 1
+vendor_id	: ExampleVendor
+model		: 1
+model name	: Example Processor 3000

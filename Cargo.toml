@@ -1,0 +1,28 @@
+[package]
+name = "syslounge"
+version = "0.1.0"
+edition = "2024"
+authors = ["Pherrite Labs"]
+description = "Shows which AI coding agent is causing load on your PC."
+homepage = "https://pherrite.com/syslounge"
+repository = "https://github.com/pherritelabs/syslounge"
+license = "Apache-2.0"
+publish = false
+
+[lib]
+name = "syslounge"
+
+[dependencies]
+clap = { version = "4.6.10", default-features = false, features = ["std", "derive", "help", "usage", "error-context"] }
+nvml-wrapper = "0.13.0"
+nvml-wrapper-sys = "0.10.0"
+rusqlite = { version = "0.44.0", default-features = false, features = ["bundled"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+rustix = { version = "1.1.7", features = ["fs", "net", "param", "process", "time"] }
+zeroize = "1.9.2"
+
+[dev-dependencies]
+tempfile = "3.27.0"

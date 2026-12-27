@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 58 58">
+  <title>SysLounge</title>
+  <defs>
+    <linearGradient id="rim" x2="0" y2="1">
+      <stop stop-color="#fffdf3"/><stop offset="1" stop-color="#b9c1c6"/>
+    </linearGradient>
+    <filter id="glow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="1.65"/>
+    </filter>
+    <path id="track" d="M12 44 19 38 26 31 32 22 35 13 M26 31 37 27.5 48 26"/>
+  </defs>
+  <rect y="5" width="58" height="48" rx="3" fill="url(#rim)"/>
+  <rect x="4" y="9" width="50" height="40" rx="2" fill="#090f15"/>
+  <path d="M9 15.5H49 M9 24.5H49 M9 33.5H49 M9 42.5H49" stroke="#465058" stroke-width="1.2"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <use href="#track" stroke="#ffe6a1" filter="url(#glow)" stroke-width="4" opacity=".62"/>
+    <use href="#track" stroke="#fff7da" stroke-width="3"/>
+  </g>
+  <circle cx="26" cy="31" r="2.7" fill="#fffcef"/>
+</svg>

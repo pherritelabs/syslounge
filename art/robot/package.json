@@ -1,0 +1,1 @@
+{ "name": "syslounge-robot-preview", "private": true, "description": "Only for art/robot/preview.html", "dependencies": { "three": "0.188.0" } }

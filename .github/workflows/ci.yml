@@ -1,0 +1,108 @@
+name: CI
+
+"on":
+  push:
+  pull_request:
+
+permissions: {}
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: test (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-latest
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    steps:
+      # actions/checkout v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      # A new file in tests/ must be added here or below, or it does not run.
+      - run: cargo test --locked --lib --bins --test commands --test server --test autostart --test installer
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo fmt --check
+      - run: sh -n install.sh
+
+  web:
+    name: web build and test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      # actions/checkout v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      # actions/setup-node v6.5.0
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - working-directory: web
+        run: |
+          npm ci
+          npm test
+          npm run build
+      # actions/upload-artifact v4.6.2
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: web-pages
+          path: |
+            web/dist
+            web/dist-demo
+          if-no-files-found: error
+
+  bundled:
+    name: bundled binary and demo
+    needs: web
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      # actions/checkout v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      # actions/download-artifact v4.3.0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: web-pages
+          path: web
+      - run: cargo test --release --locked --lib --bins --test commands --test server --test autostart --test installer
+      - run: cargo build --release --locked
+      - name: Start demo once
+        run: |
+          ./target/release/syslounge demo --port 8855 --no-open >demo.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for _ in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8855/hello >/dev/null 2>&1; then
+              break
+            fi
+            sleep 0.1
+          done
+          curl -fsS http://127.0.0.1:8855/hello | grep -q '^syslounge '
+          curl -fsS http://127.0.0.1:8855/ | grep -q '<html'
+          code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8855/feed)
+          test "$code" = "404"
+
+  proof:
+    name: accuracy, privacy and cost (x86_64)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      # actions/checkout v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - run: cargo test --locked --release --test accuracy -- --test-threads=1 --nocapture
+      - run: cargo test --locked --release --test privacy
+      # This only reports: the limits are meant for a real PC.
+      - run: cargo test --locked --release --test limits -- --test-threads=1 --nocapture
+        continue-on-error: true

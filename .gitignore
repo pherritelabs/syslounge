@@ -1,0 +1,9 @@
+/target
+/.superpowers/
+__pycache__/
+*.blend1
+.env*
+/.worktrees/
+/web/node_modules/
+/web/dist/
+/web/shots/

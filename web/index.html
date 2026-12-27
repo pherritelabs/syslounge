@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>SysLounge · Pherrite Labs</title>
+  <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <picture>
+      <source media="(max-width: 800px)" srcset="assets/icon.svg">
+      <img width="34" height="34" src="assets/logo.svg" alt="">
+    </picture>
+    <strong>SysLounge</strong>
+    <span id="summary"></span>
+    <button id="privacy">Hide names</button>
+    <button id="what" aria-pressed="false" aria-label="What is this?">?</button>
+    <button id="list">List view</button>
+  </header>
+  <div id="meters" aria-label="Machine readings"></div>
+  <main aria-label="Click a robot to follow it or hardware to inspect usage"></main>
+  <aside hidden aria-label="Details"></aside>
+  <section hidden aria-label="Resource usage"></section>
+  <footer>
+    <div id="key"></div>
+    <nav aria-label="Camera views"></nav>
+    <div id="zoom"></div>
+  </footer>
+  <script type="module" src="main.js"></script>
+</body>
+</html>

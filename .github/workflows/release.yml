@@ -1,0 +1,157 @@
+name: Release
+
+"on":
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions: {}
+
+jobs:
+  web:
+    name: build and test page
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      # actions/checkout v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      # actions/setup-node v6.5.0
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - working-directory: web
+        run: |
+          npm ci
+          npm test
+          npm run build
+      # actions/upload-artifact v4.6.2
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: web-pages
+          path: |
+            web/dist
+            web/dist-demo
+          if-no-files-found: error
+
+  build:
+    name: build (${{ matrix.arch }})
+    needs: web
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            target: x86_64-unknown-linux-gnu
+            runner: ubuntu-latest
+          - arch: aarch64
+            target: aarch64-unknown-linux-gnu
+            runner: ubuntu-24.04-arm
+    steps:
+      # actions/checkout v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      # actions/download-artifact v4.3.0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: web-pages
+          path: web
+      - name: Run tests with built-in pages
+        run: |
+          cargo test --release --locked --lib --bins
+          cargo test --release --locked --test commands --test server --test autostart --test installer --test privacy
+      - name: Install cargo-zigbuild and zig
+        run: |
+          cat > "$RUNNER_TEMP/tools.txt" <<'EOF'
+          cargo-zigbuild==0.25.1 --hash=sha256:629980ec64a07528b21e0493efe88780fe7faec40a473e25fcbfcff65261b76d --hash=sha256:1d6647f41e8557538f15504031eb1029ca61b7e6d892dcadb01bb03a15a3abd2
+          ziglang==0.17.1 --hash=sha256:ea6cc5d87b033cf0aedfbc8f9549a908cae6c50ac31f1698188fa48a74524b54 --hash=sha256:b7c5f02fccd40f89b999ee16a1f5ddced56e6182370f8affe494bcf8a28cf07e
+          EOF
+          python3 -m pip install --user --break-system-packages --only-binary :all: --require-hashes -r "$RUNNER_TEMP/tools.txt"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Build against glibc 2.31
+        run: |
+          RUSTFLAGS="--remap-path-prefix=${GITHUB_WORKSPACE}=/build --remap-path-prefix=${HOME}=/home" \
+            cargo zigbuild --release --locked --target "${{ matrix.target }}.2.31"
+      - name: Verify dynamic linking, glibc version, size and demo smoke test
+        run: |
+          bin="target/${{ matrix.target }}/release/syslounge"
+          file "$bin" | grep -q "dynamically linked"
+          max_glibc=$(objdump -T "$bin" | grep -oE 'GLIBC_[0-9]+\.[0-9]+(\.[0-9]+)?' | sed 's/^GLIBC_//' | sort -V | tail -n 1)
+          echo "Highest GLIBC version: ${max_glibc:-none}"
+          test -n "$max_glibc"
+          highest=$(printf '%s\n2.31\n' "$max_glibc" | sort -V | tail -n 1)
+          test "$highest" = "2.31"
+          size=$(stat -c '%s' "$bin")
+          echo "Binary size: $size bytes"
+          test "$size" -le $((25 * 1024 * 1024))
+          if grep -aF "$GITHUB_WORKSPACE" "$bin" >/dev/null; then
+            echo "Workspace path found in release binary" >&2
+            exit 1
+          fi
+          "$bin" demo --port 8855 --no-open >demo.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for _ in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8855/hello >/dev/null 2>&1; then
+              break
+            fi
+            sleep 0.1
+          done
+          curl -fsS http://127.0.0.1:8855/hello | grep -q '^syslounge '
+          curl -fsS http://127.0.0.1:8855/ | grep -q '<html'
+          code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8855/feed)
+          test "$code" = "404"
+      - name: Package archive
+        run: |
+          mkdir -p stage out
+          cp "target/${{ matrix.target }}/release/syslounge" stage/syslounge
+          cp LICENSE NOTICE README.md stage/
+          chmod 0755 stage/syslounge
+          archive="syslounge-${GITHUB_REF_NAME}-linux-${{ matrix.arch }}.tar.gz"
+          tar --sort=name --mtime='UTC 2026-01-01' --owner=0 --group=0 --numeric-owner \
+            -czf "out/$archive" -C stage syslounge LICENSE NOTICE README.md
+      # actions/upload-artifact v4.6.2
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: release-${{ matrix.arch }}
+          path: out/*.tar.gz
+          if-no-files-found: error
+
+  release:
+    name: draft release and attest
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      # actions/download-artifact v4.3.0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: release-*
+          path: dist
+          merge-multiple: true
+      - name: Generate SHA256SUMS
+        working-directory: dist
+        run: sha256sum syslounge-*.tar.gz > SHA256SUMS
+      # actions/attest-build-provenance v3.1.0
+      - uses: actions/attest-build-provenance@00014ed6ed5efc5b1ab7f7f34a39eb55d41aa4f8
+        with:
+          subject-path: |
+            dist/syslounge-*.tar.gz
+            dist/SHA256SUMS
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            --draft \
+            --title "SysLounge $GITHUB_REF_NAME" \
+            --generate-notes \
+            dist/syslounge-*.tar.gz \
+            dist/SHA256SUMS
