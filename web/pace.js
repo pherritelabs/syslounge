@@ -18,3 +18,11 @@ export const isLively = (active, now, lastActive) =>
 // (resize, a new reading, or a click) must be shown at once.
 export const pace = ({ gapMs, active, now, lastActive, immediate = false }) =>
   immediate ? 1 : evenly(gapMs, isLively(active, now, lastActive));
+
+// A browser that is too busy to refresh at the screen's own speed looks like a
+// slow screen, on which every refresh would be drawn, and that keeps it busy.
+// So calm frames are also this far apart, whatever the refreshes look like.
+export const CALM_GAP_MS = 35;
+
+export const tooSoon = ({ active, now, lastActive, drawn, immediate = false }) =>
+  !immediate && !isLively(active, now, lastActive) && now - drawn < CALM_GAP_MS;

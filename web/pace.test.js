@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { evenly, isLively, pace, LIVELY_HOLD_MS } from "./pace.js";
+import { evenly, isLively, pace, LIVELY_HOLD_MS, tooSoon } from "./pace.js";
 
 test("evenly picks whole refresh strides for lively and calm on common screens", () => {
   for (const [hz, wantLively, wantCalm] of [
@@ -38,4 +38,34 @@ test("pace switches cleanly between lively, calm, and immediate events", () => {
   assert.equal(pace({ gapMs: gap144, active: false, now: 2000, lastActive: 1000 }), 6);
   // Resize, a new reading, or a click draws on the next refresh immediately.
   assert.equal(pace({ gapMs: gap144, active: false, now: 5000, lastActive: 1000, immediate: true }), 1);
+});
+
+// A refresh after a drawn frame comes late when drawing takes the browser long.
+const framesPerSecond = (screenMs, busyMs, active) => {
+  const gaps = [];
+  let now = 0, gap = busyMs, skipped = 0, drawn = -1e9, frames = 0;
+  while (now < 20000) {
+    now += gap;
+    gaps.push(gap);
+    if (gaps.length > 31) gaps.shift();
+    const usual = [...gaps].sort((a, b) => a - b)[gaps.length >> 1];
+    const at = { active, now, lastActive: active ? now : -1e9 };
+    gap = screenMs;
+    if (++skipped < pace({ gapMs: usual, ...at }) || tooSoon({ ...at, drawn })) continue;
+    skipped = 0;
+    drawn = now;
+    gap = Math.max(screenMs, busyMs);
+    if (now > 10000) frames++;
+  }
+  return frames / 10;
+};
+
+test("a browser that is slow to draw still gets the calm pace", () => {
+  for (const hz of [60, 120, 144, 165]) {
+    for (const busyMs of [1, 20, 25, 30, 34]) {
+      const fps = framesPerSecond(1000 / hz, busyMs, false);
+      assert(fps >= 12 && fps <= 25, `${fps} fps at ${hz} Hz when a frame takes ${busyMs} ms`);
+    }
+  }
+  assert(framesPerSecond(1000 / 60, 1, true) > 58, "lively stays at the full rate");
 });

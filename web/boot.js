@@ -2,7 +2,7 @@ import * as T from "three";
 import { panels, list } from "./panels.js";
 import { hideNames } from "./feed.js";
 import { steady } from "./steady.js";
-import { pace } from "./pace.js";
+import { pace, tooSoon } from "./pace.js";
 import { layout } from "./layout.js";
 import { kit } from "./room/kit.js";
 import { exhibit } from "./room/cache.js";
@@ -101,7 +101,7 @@ async function startRoom(canvas, context, feed, first) {
   panels(k, rig, bots, repaint);
   // The last times between two refreshes of the screen, to tell how fast it is.
   const gaps = [];
-  let refreshed = 0, skipped = 0, lastActive = performance.now(), immediate = true;
+  let refreshed = 0, skipped = 0, drawn = -1e9, lastActive = performance.now(), immediate = true;
   const touch = () => { lastActive = performance.now(); };
   const flash = () => { immediate = true; lastActive = performance.now(); };
   for (const ev of ["pointermove", "wheel", "touchstart", "touchmove"]) {
@@ -135,7 +135,9 @@ async function startRoom(canvas, context, feed, first) {
     if (active) lastActive = ms;
     const stride = pace({ gapMs: usual, active, now: ms, lastActive, immediate });
     if (!immediate && ++skipped < stride) return;
+    if (tooSoon({ active, now: ms, lastActive, drawn, immediate })) return;
     skipped = 0;
+    drawn = ms;
     immediate = false;
     const dt = Math.max(1e-4, Math.min(0.15, t - prev));
     // Nothing pretends to move while the feed is silent.
