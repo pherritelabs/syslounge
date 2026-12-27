@@ -82,6 +82,8 @@ Other users who are logged in on the same PC can open the page while it runs, an
 | Quiet (7% busy) | 1.31% | 31 MB |
 | Busy (87% busy) | 2.30% | 31 MB |
 
+**The open page costs much more than that.** In Firefox, with a large window and an RTX 4060, the room took a bit over half of one processor thread and about a quarter of the graphics card while nothing moved, and more while robots walked. A smaller window costs less, and a tab in the background draws nothing.
+
 See [What it costs](docs/what-it-costs.md) for the full measurements and how to measure your own PC.
 
 ## Limits today

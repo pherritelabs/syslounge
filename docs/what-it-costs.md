@@ -33,3 +33,16 @@ The program does the same work in every row. It takes longer on a busy PC, proba
 ```sh
 cargo test --release --test limits -- --nocapture
 ```
+
+## The open page
+
+**The room in your browser costs much more than the program does.** The figures above are for the program alone. We measured the page in Firefox on the same PC, with a window of 2519 by 1251 pixels on a 60 Hz screen and an RTX 4060, for 7 seconds each time:
+
+| The room | Pictures a second | Firefox's main process, share of one thread | Firefox's share of the graphics card |
+|---|---|---|---|
+| Nothing moves | 20 | 57% | about 25% |
+| A robot walks, or you turn the view | 33 | 87% | about 43% |
+
+Firefox uses a second process for the page, which is not in the table. The desktop has more to do as well while the room is on screen. The share of the graphics card changes a lot from one moment to the next, so take it as a rough figure.
+
+Most of the cost is showing the picture, so it grows with the size of the window. **A smaller window costs less, and a tab in the background draws nothing.** We have not measured other browsers or Intel and AMD graphics yet.
