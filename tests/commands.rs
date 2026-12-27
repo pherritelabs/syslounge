@@ -2,6 +2,8 @@
 
 use std::io::{BufRead, BufReader, Read};
 use std::process::{Child, Command, Output, Stdio};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 /// The program, with an empty home folder.
@@ -32,7 +34,14 @@ fn wait(mut child: Child) -> Output {
 #[test]
 fn snapshot_prints_one_reading() {
     let home = tempfile::tempdir().unwrap();
-    let output = command("snapshot", &home).output().unwrap();
+    // Work of its own: a PC with nothing to do honestly shows a load of 0.
+    let done = Arc::new(AtomicBool::new(false));
+    let seen = Arc::clone(&done);
+    let work = std::thread::spawn(move || while !seen.load(Ordering::Relaxed) {});
+    let output = command("snapshot", &home).output();
+    done.store(true, Ordering::Relaxed);
+    work.join().unwrap();
+    let output = output.unwrap();
     let (out, err) = text(&output);
     assert!(output.status.success() && err.is_empty(), "{err}");
     assert!(out.starts_with(r#"{"version":1,"#));
