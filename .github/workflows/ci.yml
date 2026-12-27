@@ -14,6 +14,7 @@ jobs:
   test:
     name: test (${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
     permissions:
       contents: read
     strategy:
@@ -36,6 +37,7 @@ jobs:
   web:
     name: web build and test
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: read
     steps:
@@ -65,6 +67,7 @@ jobs:
     name: bundled binary and demo
     needs: web
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: read
     steps:
@@ -96,6 +99,7 @@ jobs:
   proof:
     name: accuracy, privacy and cost (x86_64)
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: read
     steps:

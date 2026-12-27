@@ -52,10 +52,12 @@ const SWARM: &str = "n=0; while [ $n -lt 1000 ]; do \
 /// what loses its parent.
 const SANDBOX: &str = "bwrap --unshare-pid --dev-bind / / --proc /proc";
 
-/// Three busy loops below a shell. After 8 seconds, `timeout` kills itself, the
-/// shell and the loops all at once. The sandbox stays for two more readings.
-const KILLED: &str = "timeout -s KILL 8 sh -c \
-    'for i in 1 2 3; do sh -c \"while :; do :; done\" & done; wait'; sleep 2.5";
+/// Three busy loops below a shell. After 8 seconds, the shell kills itself and
+/// the loops all at once. The sandbox stays for two more readings. `timeout`
+/// would not do: the one in Ubuntu 26.04 leaves the loops running.
+const KILLED: &str = "setsid sh -c \
+    'for i in 1 2 3; do sh -c \"while :; do :; done\" & done; sleep 8; kill -KILL 0'; \
+    sleep 2.5";
 
 /// The kernel's total is one for the whole test program.
 static TURN: Mutex<()> = Mutex::new(());
@@ -98,7 +100,13 @@ impl Session {
     fn end(mut self) -> f64 {
         let before = common::counted("self").children;
         drop(self.agent.stdin.take());
-        self.reap();
+        let began = Instant::now();
+        while let Ok(ended) = waitpgid(self.group, WaitOptions::NOHANG) {
+            if ended.is_none() {
+                assert!(began.elapsed() < Duration::from_secs(20), "it does not end");
+                thread::sleep(Duration::from_millis(10));
+            }
+        }
         common::counted("self").children - before
     }
 
