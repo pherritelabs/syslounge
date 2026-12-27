@@ -142,8 +142,10 @@ jobs:
       - name: Generate SHA256SUMS
         working-directory: dist
         run: sha256sum syslounge-*.tar.gz > SHA256SUMS
+      # GitHub attests builds of a private repository only on its Enterprise plan.
       # actions/attest-build-provenance v3.1.0
-      - uses: actions/attest-build-provenance@00014ed6ed5efc5b1ab7f7f34a39eb55d41aa4f8
+      - if: ${{ !github.event.repository.private }}
+        uses: actions/attest-build-provenance@00014ed6ed5efc5b1ab7f7f34a39eb55d41aa4f8
         with:
           subject-path: |
             dist/syslounge-*.tar.gz
