@@ -45,4 +45,4 @@ cargo test --release --test limits -- --nocapture
 
 Firefox uses a second process for the page, which is not in the table. The desktop has more to do as well while the room is on screen. The share of the graphics card changes a lot from one moment to the next, so take it as a rough figure.
 
-Most of the cost is showing the picture, so it grows with the size of the window. **A smaller window costs less, and a tab in the background draws nothing.** We have not measured other browsers or Intel and AMD graphics yet.
+Most of the cost is showing the picture, so it grows with the size of the window. **A smaller window costs less, and a tab in the background draws nothing.** The page runs on a MacBook with Intel graphics too, but we have not measured its cost there, nor in other browsers or on AMD graphics.

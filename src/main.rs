@@ -16,7 +16,7 @@ use syslounge::host::runs_as_root;
 use syslounge::model::Snapshot;
 use syslounge::server::page::{self, Page};
 
-/// Shows which AI coding agent is causing load on your PC.
+/// Shows what your PC and AI coding agents are up to, in a live 3D room.
 #[derive(Parser)]
 #[command(version)]
 struct Arguments {

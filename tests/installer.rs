@@ -197,6 +197,8 @@ fn warns_when_install_dir_is_not_in_path_without_editing_shell_files() {
     let (out, err) = text(&output);
     assert!(output.status.success(), "stdout: {out}\nstderr: {err}");
     assert!(out.contains("PATH"), "{out}");
+    assert!(out.contains("Start it now with: "), "{out}");
+    assert!(out.contains("log out"), "{out}");
     assert_eq!(fs::read_to_string(&profile).unwrap(), "# untouched\n");
 }
 

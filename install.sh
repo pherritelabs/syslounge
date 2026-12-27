@@ -162,9 +162,15 @@ main() {
     printf 'Installed SysLounge %s to %s/syslounge.\n' "$version" "$bin_dir"
     printf 'To remove it: rm %s/syslounge (or run install.sh --uninstall).\n' "$bin_dir"
     case ":${PATH:-}:" in
-        *":$bin_dir:"*) ;;
+        *":$bin_dir:"*)
+            printf 'Start it with: syslounge\n'
+            ;;
         *)
-            printf 'Note: %s is not in your PATH.\n' "$bin_dir"
+            printf '\nStart it now with: %s/syslounge\n' "$bin_dir"
+            printf 'Your terminal does not look in that folder yet (it is not in your PATH).\n'
+            printf 'To start it with just "syslounge", log out of your PC and in again.\n'
+            printf 'If that does not help, add this line to ~/.profile and log in again:\n'
+            printf '  export PATH="%s:$PATH"\n' "$bin_dir"
             ;;
     esac
 }

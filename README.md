@@ -1,14 +1,14 @@
 # SysLounge
 
-Meet who's loading your PC.
+See what your PC and AI agents are up to.
 
-SysLounge shows which AI coding agent is causing load on your Linux PC, as a live 3D room in your browser.
+SysLounge is a system monitor for Linux in the shape of a live 3D room in your browser. Watch your processor, memory, graphics card and network, and see which AI coding agent is using what.
 
 ![SysLounge live 3D room](docs/room.png)
 
 ## Early version
 
-This is `0.1.0`, an early release. So far it has been tested on one PC (Linux, NVIDIA graphics cards, 28 processor threads). Expect rough edges on other setups, and please report what you run into.
+This is `0.1.0`, an early release. So far it has been tried on two computers with Pop!_OS: a desktop PC with two NVIDIA graphics cards and 28 processor threads, and a MacBook with Intel graphics. Expect rough edges on other setups, and please report what you run into.
 
 ## Install
 
@@ -35,6 +35,8 @@ The installer checks the SHA-256 sum before unpacking, installs to `~/.local/bin
 ```sh
 syslounge
 ```
+
+**"Command not found"?** Right after the first install, your terminal may not look in `~/.local/bin` yet. Start it with `~/.local/bin/syslounge`, or log out of your PC and in again.
 
 This listens on `127.0.0.1:8795` and opens the page in your browser. If SysLounge is already running there, it only opens the page. Use `--no-open` to print the address without opening a browser, or `--port <port>` to choose another port.
 
