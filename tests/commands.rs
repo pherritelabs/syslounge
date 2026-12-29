@@ -9,7 +9,11 @@ use std::time::{Duration, Instant};
 /// The program, with an empty home folder.
 fn command(name: &str, home: &tempfile::TempDir) -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_syslounge"));
-    command.arg(name).env("HOME", home.path());
+    command
+        .arg(name)
+        .env("HOME", home.path())
+        .env("USERPROFILE", home.path())
+        .env("LOCALAPPDATA", home.path());
     command
 }
 
@@ -90,7 +94,10 @@ fn doctor_names_every_source() {
     for has_home in [true, false] {
         let mut command = command("doctor", &home);
         if !has_home {
-            command.env_remove("HOME");
+            command
+                .env_remove("HOME")
+                .env_remove("USERPROFILE")
+                .env_remove("LOCALAPPDATA");
         }
         let output = command.output().unwrap();
         let (out, err) = text(&output);

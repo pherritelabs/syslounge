@@ -29,6 +29,16 @@ fn made_up_page() -> tempfile::TempDir {
     page
 }
 
+/// Sets home-related variables for both Linux and Windows so tests stay isolated.
+fn with_home<'a>(
+    cmd: &'a mut std::process::Command,
+    home: &std::path::Path,
+) -> &'a mut std::process::Command {
+    cmd.env("HOME", home)
+        .env("USERPROFILE", home)
+        .env("LOCALAPPDATA", home)
+}
+
 /// The server, running, with the port it listens on. It is ended in the Drop.
 struct Running {
     child: Child,
@@ -39,13 +49,16 @@ impl Running {
     /// Starts the server with a made-up page and an empty home, on a port the
     /// system picks, and waits for the line that says where it is.
     fn start(home: &tempfile::TempDir, page: &tempfile::TempDir) -> Running {
-        let mut child = command(env!("CARGO_BIN_EXE_syslounge"))
-            .arg("serve")
-            .arg("--port")
-            .arg("0")
-            .arg("--page")
-            .arg(page.path())
-            .env("HOME", home.path())
+        let mut cmd = command(env!("CARGO_BIN_EXE_syslounge"));
+        with_home(
+            cmd.arg("serve")
+                .arg("--port")
+                .arg("0")
+                .arg("--page")
+                .arg(page.path()),
+            home.path(),
+        );
+        let mut child = cmd
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()
@@ -151,14 +164,16 @@ fn ended(mut child: Child) -> Output {
 
 /// A command for the server that ends by itself, with a made-up page.
 fn ending(port: &str, page: &tempfile::TempDir, home: &tempfile::TempDir) -> Child {
-    command(env!("CARGO_BIN_EXE_syslounge"))
-        .arg("serve")
-        .arg("--port")
-        .arg(port)
-        .arg("--page")
-        .arg(page.path())
-        .env("HOME", home.path())
-        .stdout(Stdio::piped())
+    let mut cmd = command(env!("CARGO_BIN_EXE_syslounge"));
+    with_home(
+        cmd.arg("serve")
+            .arg("--port")
+            .arg(port)
+            .arg("--page")
+            .arg(page.path()),
+        home.path(),
+    );
+    cmd.stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
         .unwrap()
@@ -601,14 +616,17 @@ fn default_command_opens_browser_with_only_address_and_respects_no_open_and_head
 fn demo_serves_page_without_feed() {
     let home = tempfile::tempdir().unwrap();
     let page = made_up_page();
-    let mut child = command(env!("CARGO_BIN_EXE_syslounge"))
-        .arg("demo")
-        .arg("--port")
-        .arg("0")
-        .arg("--no-open")
-        .arg("--page")
-        .arg(page.path())
-        .env("HOME", home.path())
+    let mut cmd = command(env!("CARGO_BIN_EXE_syslounge"));
+    with_home(
+        cmd.arg("demo")
+            .arg("--port")
+            .arg("0")
+            .arg("--no-open")
+            .arg("--page")
+            .arg(page.path()),
+        home.path(),
+    );
+    let mut child = cmd
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
@@ -661,13 +679,10 @@ fn page_flag_wins_over_built_in_and_missing_built_in_explains_in_one_sentence() 
         .join("web/dist/index.html")
         .is_file();
     if !has_live {
+        let mut cmd = command(env!("CARGO_BIN_EXE_syslounge"));
+        with_home(cmd.arg("serve").arg("--port").arg("0"), home.path());
         let output = ended(
-            command(env!("CARGO_BIN_EXE_syslounge"))
-                .arg("serve")
-                .arg("--port")
-                .arg("0")
-                .env("HOME", home.path())
-                .stdout(Stdio::piped())
+            cmd.stdout(Stdio::piped())
                 .stderr(Stdio::piped())
                 .spawn()
                 .unwrap(),
@@ -677,12 +692,12 @@ fn page_flag_wins_over_built_in_and_missing_built_in_explains_in_one_sentence() 
         assert_eq!(err.lines().count(), 1, "{err}");
         assert!(err.contains("--page"), "{err}");
     } else {
-        let mut child = command(env!("CARGO_BIN_EXE_syslounge"))
-            .arg("serve")
-            .arg("--port")
-            .arg("0")
-            .arg("--no-open")
-            .env("HOME", home.path())
+        let mut cmd = command(env!("CARGO_BIN_EXE_syslounge"));
+        with_home(
+            cmd.arg("serve").arg("--port").arg("0").arg("--no-open"),
+            home.path(),
+        );
+        let mut child = cmd
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()
@@ -714,12 +729,12 @@ fn built_in_demo_works_when_dist_demo_exists_and_release_binary_has_no_build_pat
         .is_file();
     if has_demo {
         let home = tempfile::tempdir().unwrap();
-        let mut child = command(env!("CARGO_BIN_EXE_syslounge"))
-            .arg("demo")
-            .arg("--port")
-            .arg("0")
-            .arg("--no-open")
-            .env("HOME", home.path())
+        let mut cmd = command(env!("CARGO_BIN_EXE_syslounge"));
+        with_home(
+            cmd.arg("demo").arg("--port").arg("0").arg("--no-open"),
+            home.path(),
+        );
+        let mut child = cmd
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()

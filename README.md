@@ -2,7 +2,7 @@
 
 See what your PC and AI agents are up to.
 
-SysLounge is a system monitor for Linux in the shape of a live 3D room in your browser. Watch your processor, memory, graphics card and network, and see which AI coding agent is using what.
+SysLounge is a system monitor for Linux and Windows in the shape of a live 3D room in your browser. Watch your processor, memory, graphics card and network, and see which AI coding agent is using what.
 
 ![SysLounge live 3D room](docs/room.png)
 
@@ -29,6 +29,16 @@ sh install.sh --version v0.1.0
 You can also download an archive and `SHA256SUMS` from the [releases page](https://github.com/pherritelabs/syslounge/releases), check `sha256sum -c SHA256SUMS` (and optionally `gh attestation verify`), and place `syslounge` in `~/.local/bin`.
 
 The installer checks the SHA-256 sum before unpacking, installs to `~/.local/bin` (or `$PREFIX/bin`), never uses `sudo`, and never edits your shell files.
+
+### Windows
+
+Download `syslounge-<version>-windows-x86_64.zip` and `SHA256SUMS` from the [releases page](https://github.com/pherritelabs/syslounge/releases), check the hash in PowerShell:
+
+```powershell
+Get-FileHash .\syslounge-<version>-windows-x86_64.zip -Algorithm SHA256
+```
+
+Compare it with the matching line in `SHA256SUMS`, unpack the zip, and run `syslounge.exe` (or `.\syslounge.exe demo`). `syslounge autostart` is Linux-only for now.
 
 ## Start
 
@@ -90,13 +100,12 @@ See [What it costs](docs/what-it-costs.md) for the full measurements and how to 
 
 ## Limits today
 
-- **Operating system:** Linux only (`x86_64` and `aarch64`).
-- **Graphics cards:** NVIDIA only (via `libnvidia-ml.so.1` from the installed driver). AMD and Intel cards are not read.
+- **Operating system:** Linux (`x86_64` and `aarch64`) and Windows (`x86_64`). On Windows, processor temperature, per-drive read/write rates, and `autostart` are not available yet.
+- **Graphics cards:** NVIDIA only (via `libnvidia-ml.so.1` on Linux or `nvml.dll` on Windows from the installed driver). AMD and Intel cards are not read.
 - **Shared PCs:** other users logged in on the same PC can open the local page while it runs.
 
 ## Coming next
 
-- A short tour of the room
 - An online demo
 - The work of Grok and Antigravity
 - Servers left running

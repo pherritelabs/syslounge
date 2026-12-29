@@ -123,9 +123,74 @@ jobs:
           path: out/*.tar.gz
           if-no-files-found: error
 
+  build-windows:
+    name: build (windows-x86_64)
+    needs: web
+    runs-on: windows-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      RUSTFLAGS: --remap-path-prefix=${{ github.workspace }}=/build --remap-path-prefix=${{ runner.temp }}=/tmp -C link-arg=/PDBALTPATH:%_PDB%
+    steps:
+      # actions/checkout v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      # actions/download-artifact v4.3.0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: web-pages
+          path: web
+      - name: Run tests with built-in pages
+        run: cargo test --release --locked --lib --bins --test commands --test server
+      - name: Build MSVC release binary
+        run: cargo build --release --locked --target x86_64-pc-windows-msvc
+      - name: Verify binary size, paths, and demo smoke test
+        shell: pwsh
+        run: |
+          $bin = "target/x86_64-pc-windows-msvc/release/syslounge.exe"
+          $size = (Get-Item $bin).Length
+          Write-Host "Binary size: $size bytes"
+          if ($size -gt (25 * 1024 * 1024)) { throw "binary too large: $size bytes" }
+          python -c "import os, sys; data = open(r'$bin', 'rb').read(); ws = os.environ['GITHUB_WORKSPACE']; bad = [ws, ws.replace(chr(92), '/')]; hits = [b for b in bad if b.encode() in data]; sys.exit('Workspace path found in release binary: ' + str(hits)) if hits else None"
+          if ($LASTEXITCODE -ne 0) { throw "workspace path check failed" }
+          $p = Start-Process -FilePath $bin `
+            -ArgumentList "demo","--port","8855","--no-open" `
+            -PassThru -NoNewWindow
+          try {
+            $ready = $false
+            for ($i = 0; $i -lt 30; $i++) {
+              try {
+                $r = Invoke-WebRequest -Uri "http://127.0.0.1:8855/hello" -UseBasicParsing -TimeoutSec 1
+                if ($r.StatusCode -eq 200) { $ready = $true; break }
+              } catch {}
+              Start-Sleep -Milliseconds 100
+            }
+            if (-not $ready) { throw "demo server did not start" }
+            $hello = (Invoke-WebRequest -Uri "http://127.0.0.1:8855/hello" -UseBasicParsing).Content
+            if ($hello -notmatch '^syslounge ') { throw "unexpected /hello: $hello" }
+            $index = (Invoke-WebRequest -Uri "http://127.0.0.1:8855/" -UseBasicParsing).Content
+            if ($index -notmatch '<html') { throw "missing <html in /" }
+            $feed = Invoke-WebRequest -Uri "http://127.0.0.1:8855/feed" -UseBasicParsing -SkipHttpErrorCheck
+            if ($feed.StatusCode -ne 404) { throw "expected 404 for /feed, got $($feed.StatusCode)" }
+          } finally {
+            Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+          }
+      - name: Package zip archive
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path out | Out-Null
+          python -c "import os, zipfile; ref = os.environ['GITHUB_REF_NAME']; dst = f'out/syslounge-{ref}-windows-x86_64.zip'; files = [('LICENSE', 'LICENSE'), ('NOTICE', 'NOTICE'), ('README.md', 'README.md'), ('target/x86_64-pc-windows-msvc/release/syslounge.exe', 'syslounge.exe')]; zf = zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED); [zf.writestr(zipfile.ZipInfo(name, (2026, 1, 1, 0, 0, 0)), open(src, 'rb').read()) for src, name in files]; zf.close()"
+          if ($LASTEXITCODE -ne 0) { throw "zip packaging failed" }
+      # actions/upload-artifact v4.6.2
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: release-windows-x86_64
+          path: out/*.zip
+          if-no-files-found: error
+
   release:
     name: draft release and attest
-    needs: build
+    needs: [build, build-windows]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -141,7 +206,7 @@ jobs:
           merge-multiple: true
       - name: Generate SHA256SUMS
         working-directory: dist
-        run: sha256sum syslounge-*.tar.gz > SHA256SUMS
+        run: sha256sum syslounge-*.tar.gz syslounge-*.zip > SHA256SUMS
       # GitHub attests builds of a private repository only on its Enterprise plan.
       # actions/attest-build-provenance v3.1.0
       - if: ${{ !github.event.repository.private }}
@@ -149,6 +214,7 @@ jobs:
         with:
           subject-path: |
             dist/syslounge-*.tar.gz
+            dist/syslounge-*.zip
             dist/SHA256SUMS
       - name: Create draft release
         env:
@@ -161,4 +227,5 @@ jobs:
             --title "SysLounge $GITHUB_REF_NAME" \
             --generate-notes \
             dist/syslounge-*.tar.gz \
+            dist/syslounge-*.zip \
             dist/SHA256SUMS

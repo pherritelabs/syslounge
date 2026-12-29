@@ -110,3 +110,61 @@ jobs:
       # This only reports: the limits are meant for a real PC.
       - run: cargo test --locked --release --test limits -- --test-threads=1 --nocapture
         continue-on-error: true
+
+  test-windows:
+    name: test (windows-x86_64)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      # actions/checkout v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - run: cargo test --locked --lib --bins --test commands --test server
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo fmt --check
+
+  bundled-windows:
+    name: bundled binary and demo (windows-x86_64)
+    needs: web
+    runs-on: windows-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      RUSTFLAGS: --remap-path-prefix=${{ github.workspace }}=/build --remap-path-prefix=${{ runner.temp }}=/tmp -C link-arg=/PDBALTPATH:%_PDB%
+    steps:
+      # actions/checkout v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      # actions/download-artifact v4.3.0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: web-pages
+          path: web
+      - run: cargo test --release --locked --lib --bins --test commands --test server
+      - run: cargo build --release --locked
+      - name: Start demo once
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath ".\target\release\syslounge.exe" `
+            -ArgumentList "demo","--port","8855","--no-open" `
+            -PassThru -NoNewWindow
+          try {
+            $ready = $false
+            for ($i = 0; $i -lt 30; $i++) {
+              try {
+                $r = Invoke-WebRequest -Uri "http://127.0.0.1:8855/hello" -UseBasicParsing -TimeoutSec 1
+                if ($r.StatusCode -eq 200) { $ready = $true; break }
+              } catch {}
+              Start-Sleep -Milliseconds 100
+            }
+            if (-not $ready) { throw "demo server did not start" }
+            $hello = (Invoke-WebRequest -Uri "http://127.0.0.1:8855/hello" -UseBasicParsing).Content
+            if ($hello -notmatch '^syslounge ') { throw "unexpected /hello: $hello" }
+            $index = (Invoke-WebRequest -Uri "http://127.0.0.1:8855/" -UseBasicParsing).Content
+            if ($index -notmatch '<html') { throw "missing <html in /" }
+            $feed = Invoke-WebRequest -Uri "http://127.0.0.1:8855/feed" -UseBasicParsing -SkipHttpErrorCheck
+            if ($feed.StatusCode -ne 404) { throw "expected 404 for /feed, got $($feed.StatusCode)" }
+          } finally {
+            Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+          }
