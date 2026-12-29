@@ -16,43 +16,110 @@
     <strong>SysLounge</strong>
     <span id="summary"></span>
     <button id="privacy">Hide names</button>
-    <button id="settings" aria-label="Room settings" title="Room settings" aria-haspopup="dialog" hidden>
+    <button id="settings" aria-pressed="false" aria-label="Room settings" title="Room settings" aria-controls="preferences" hidden>
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 6h4m4 0h10M3 12h10m4 0h4M3 18h4m4 0h10"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="9" cy="18" r="2"/></svg>
     </button>
     <button id="what" aria-pressed="false" aria-label="What is this?">?</button>
     <button id="list">List view</button>
   </header>
-  <dialog id="preferences" aria-labelledby="settings-title">
-    <form method="dialog">
-      <h2 id="settings-title">Room settings</h2>
-      <label for="mood">Mood</label>
-      <select id="mood">
-        <option value="evening">Evening</option>
-        <option value="day">Daylight</option>
-        <option value="night">Night</option>
-      </select>
+  <div id="preferences" role="dialog" aria-labelledby="settings-title" hidden>
+    <form>
+      <div class="head">
+        <h2 id="settings-title">Room settings</h2>
+        <button id="close-settings" type="button" aria-label="Close">×</button>
+      </div>
+      <h3>Theme</h3>
+      <div class="themes" role="group" aria-label="One-click room themes">
+        <button type="button" data-theme="workshop" aria-pressed="false">Workshop</button>
+        <button type="button" data-theme="midnight" aria-pressed="false">Midnight Studio</button>
+        <button type="button" data-theme="retro" aria-pressed="false">Retro Lab</button>
+        <button type="button" data-theme="nordic" aria-pressed="false">Nordic</button>
+      </div>
+      <h3>Room style</h3>
+      <div class="field">
+        <label for="mood">Mood</label>
+        <select id="mood">
+          <option value="evening">Evening</option>
+          <option value="day">Daylight</option>
+          <option value="night">Night</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="floor">Floor</label>
+        <select id="floor">
+          <option value="oak">Oak &amp; slate</option>
+          <option value="walnut">Walnut &amp; basalt</option>
+          <option value="birch">Birch &amp; concrete</option>
+          <option value="herringbone">Herringbone &amp; slate</option>
+          <option value="concrete">Studio concrete</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="lounge">Sofa &amp; rug</label>
+        <select id="lounge">
+          <option value="petrol">Petrol &amp; terracotta</option>
+          <option value="cognac">Cognac &amp; cream</option>
+          <option value="midnight">Midnight &amp; brass</option>
+          <option value="sage">Sage &amp; oatmeal</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="shelf">Bookshelf</label>
+        <select id="shelf">
+          <option value="credenza">Low oak credenza</option>
+          <option value="library">Tall walnut library</option>
+          <option value="vinyl">Steel &amp; vinyl rack</option>
+          <option value="filing">Retro filing cabinet</option>
+          <option value="gallery">Minimal gallery</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="desk">Computers</label>
+        <select id="desk">
+          <option value="modern">Modern oak</option>
+          <option value="crt">Retro CRT</option>
+          <option value="dual">Dual-monitor studio</option>
+          <option value="ultrawide">Sleek ultrawide</option>
+          <option value="mainframe">Mainframe console</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="cpu">CPU cores</label>
+        <select id="cpu">
+          <option value="blades">Server blades</option>
+          <option value="glass">Glass cylinders</option>
+          <option value="copper">Copper heatsinks</option>
+          <option value="deck">Tilted core deck</option>
+          <option value="obsidian">Obsidian monoliths</option>
+        </select>
+      </div>
+      <h3>Room behavior</h3>
       <label class="switch">Meters over the room<input type="checkbox" role="switch" id="over" checked></label>
-      <p>The readings that float over the room: processor, memory, internet. The list view always has them.</p>
-      <label for="motion">Motion</label>
-      <select id="motion">
-        <option value="auto">As asked by the system</option>
-        <option value="full">Always full</option>
-        <option value="calm">Always calm</option>
-      </select>
+      <p>The readings around the room: processor, memory, internet, storage. The list view always has them.</p>
+      <div class="field">
+        <label for="motion">Motion</label>
+        <select id="motion">
+          <option value="auto">System setting</option>
+          <option value="full">Always full</option>
+          <option value="calm">Always calm</option>
+        </select>
+      </div>
       <label class="switch">Extra robots<input type="checkbox" role="switch" id="extras" aria-describedby="extra-note" checked></label>
       <p id="extra-note">When the sofa is full, off-duty robots can sit at the café tables. Turn this off and they’ll head out until needed.</p>
-      <label for="pastime">Lounge activities</label>
-      <select id="pastime">
-        <option value="mix">Coffee and books</option>
-        <option value="coffee">Coffee breaks</option>
-        <option value="book">Reading</option>
-        <option value="quiet">No props</option>
-        <option value="bare">Bare room — no décor</option>
-      </select>
-      <p id="pastime-note">In a bare room the café tables, shelves and whiteboard go, and the open floor stays. Applied the next time the room opens.</p>
-      <div><small id="saved">Saved in this browser</small><button>Done</button></div>
+      <div class="field">
+        <label for="pastime">Lounge</label>
+        <select id="pastime">
+          <option value="mix">Coffee and books</option>
+          <option value="coffee">Coffee breaks</option>
+          <option value="book">Reading</option>
+          <option value="quiet">No props</option>
+          <option value="bare">Bare room — no décor</option>
+        </select>
+      </div>
+      <p id="pastime-note">In a bare room the café tables, shelves, rug and whiteboard hide immediately.</p>
+      <div class="foot"><small id="saved">Saved in this browser</small></div>
     </form>
-  </dialog>
+  </div>
   <div id="meters" aria-label="Machine readings"></div>
   <main aria-label="Click a robot to follow it or hardware to inspect usage"></main>
   <aside hidden aria-label="Details"></aside>

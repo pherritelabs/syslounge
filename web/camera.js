@@ -42,7 +42,8 @@ export function cameraRig(renderer, hasGraphics, storageX = -5.2) {
     const [x, y, z, ...off] = views[v];
     const portrait = viewport(v === "Room");
     const dir = new T.Vector3(...off);
-    const app = v === "Room" && !document.querySelector("aside").hidden && innerWidth > 800;
+    const panelOpen = !document.querySelector("aside").hidden || !document.querySelector("#preferences")?.hidden;
+    const app = v === "Room" && panelOpen && innerWidth > 800;
     const inset = app ? Math.min(.44, (338 + innerWidth * .02) / innerWidth) : 0;
     // Fit both the near left corner and the landing on narrow screens.
     const fit = v === "Room" ? 1.59 : 1.47;

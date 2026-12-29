@@ -146,9 +146,9 @@ export function kit(scene) {
     fn();
     metering = false;
   }
-  function finish() {
+  function flushPiles(target, pilesMap, meterPilesMap, recordMeters = null) {
     const merged = [];
-    for (const { geo, items } of piles.values()) {
+    for (const { geo, items } of pilesMap.values()) {
       if (items.length >= 12) {
         const m = new T.InstancedMesh(geo, new T.MeshStandardMaterial({ roughness: 0.44, metalness: 0.16 }), items.length);
         items.forEach(({ matrix, color }, i) => {
@@ -156,7 +156,7 @@ export function kit(scene) {
           m.setColorAt(i, color);
         });
         m.layers.set(1);
-        scene.add(m);
+        target.add(m);
       } else for (const { matrix, color } of items) {
         const a = geo.index ? geo.toNonIndexed() : geo.clone();
         a.applyMatrix4(matrix);
@@ -166,13 +166,15 @@ export function kit(scene) {
         merged.push(a);
       }
     }
-    const fixed = new T.Mesh(mergeGeometries(merged), surface);
-    fixed.layers.set(1);
-    scene.add(fixed);
-    piles.clear();
+    if (merged.length) {
+      const fixed = new T.Mesh(mergeGeometries(merged), surface);
+      fixed.layers.set(1);
+      target.add(fixed);
+    }
+    pilesMap.clear();
     // The meter boards always go in as instances, so their panels can be
     // taken off without a rebuild.
-    for (const { geo, items } of meterPiles.values()) {
+    for (const { geo, items } of meterPilesMap.values()) {
       const m = new T.InstancedMesh(geo, new T.MeshStandardMaterial({ roughness: 0.44, metalness: 0.16 }), items.length);
       items.forEach(({ matrix, color }, i) => {
         m.setMatrixAt(i, matrix);
@@ -181,11 +183,144 @@ export function kit(scene) {
       m.layers.set(1);
       m.visible = metersOn;
       meters.push(m);
-      scene.add(m);
+      if (recordMeters) recordMeters.push(m);
+      target.add(m);
     }
-    meterPiles.clear();
+    meterPilesMap.clear();
   }
-  return { scene, solid, box, tube, mesh, screen, painted, pick, anchor, updates, frames, picks, anchors, finish, paintScreens, meterMesh, meter, setMeters };
+  function removeAll(list, owned) {
+    for (const item of owned) {
+      const i = list.indexOf(item);
+      if (i >= 0) list.splice(i, 1);
+    }
+    owned.length = 0;
+  }
+  function disposeMaterial(mat) {
+    if (!mat || mat === surface) return;
+    if (mat.map) mat.map.dispose();
+    mat.dispose();
+  }
+  // A swappable room slot owns its own group, static piles, callbacks, picks,
+  // screens and meters so changing a style disposes and rebuilds only that piece.
+  function slot(build) {
+    const group = new T.Group();
+    scene.add(group);
+    const ownedFrames = [], ownedUpdates = [], ownedPicks = [], ownedMeters = [], ownedScreens = [];
+    const slotPiles = new Map(), slotMeterPiles = new Map();
+    let slotMetering = false;
+    const slotScene = {
+      add: (...objs) => group.add(...objs),
+      remove: (...objs) => group.remove(...objs)
+    };
+    const slotSolid = (geo, c, x, y, z, rx = 0, ry = 0, rz = 0) => {
+      const id = geo.type + JSON.stringify(geo.parameters);
+      const book = slotMetering ? slotMeterPiles : slotPiles;
+      if (!book.has(id)) book.set(id, { geo, items: [] });
+      const matrix = new T.Matrix4().makeRotationFromEuler(new T.Euler(rx, ry, rz)).setPosition(x, y, z);
+      book.get(id).items.push({ matrix, color: new T.Color(c) });
+    };
+    const slotBox = (c, x, y, z, w, h, d, r = 0, ...rot) => {
+      slotSolid(r ? new RoundedBoxGeometry(w, h, d, r > 0.1 ? 2 : 1, r) : new T.BoxGeometry(w, h, d), c, x, y, z, ...rot);
+    };
+    const slotTube = (c, x, y, z, r, h, rx = 0, top = r) => {
+      slotSolid(new T.CylinderGeometry(top, r, h, 32), c, x, y, z, rx);
+    };
+    const slotMesh = (geo, mat, x, y, z, rx = 0) => {
+      const m = new T.Mesh(geo, mat);
+      m.position.set(x, y, z);
+      m.rotation.x = rx;
+      group.add(m);
+      return m;
+    };
+    const slotScreen = (x, y, z, w, h, paint, rx = 0, live = false) => {
+      const { map, g } = canvas(Math.round(w * 128), Math.round(h * 128));
+      const m = slotMesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map, toneMapped: false }), x, y, z, rx);
+      g.scale(128, 128);
+      if (live) {
+        const say = sticky();
+        const fn = (d) => {
+          g.save();
+          paint(g, d, w, h, say);
+          g.restore();
+          map.needsUpdate = true;
+        };
+        updates.push(fn);
+        ownedUpdates.push(fn);
+      } else {
+        const entry = { g, map, paint, w, h, last: null, say: sticky() };
+        screens.push(entry);
+        ownedScreens.push(entry);
+      }
+      return m;
+    };
+    const slotPick = (id, x, y, z, w, h, d) => {
+      const m = new T.Mesh(new T.BoxGeometry(w, h, d));
+      m.position.set(x, y, z);
+      m.updateMatrixWorld();
+      m.userData.id = id;
+      picks.push(m);
+      ownedPicks.push(m);
+      return m;
+    };
+    const slotMeter = (fn) => {
+      slotMetering = true;
+      fn();
+      slotMetering = false;
+    };
+    const slotMeterMesh = (m) => {
+      m.visible = metersOn;
+      meters.push(m);
+      ownedMeters.push(m);
+      return m;
+    };
+    const slotFrames = { push: (...fns) => { frames.push(...fns); ownedFrames.push(...fns); } };
+    const slotUpdates = { push: (...fns) => { updates.push(...fns); ownedUpdates.push(...fns); } };
+    const sk = {
+      scene: slotScene, solid: slotSolid, box: slotBox, tube: slotTube, mesh: slotMesh,
+      screen: slotScreen, pick: slotPick, anchor, updates: slotUpdates, frames: slotFrames,
+      picks: ownedPicks, anchors, meterMesh: slotMeterMesh, meter: slotMeter, setMeters,
+      get selected() { return api.selected; }
+    };
+    function cleanup() {
+      removeAll(frames, ownedFrames);
+      removeAll(updates, ownedUpdates);
+      for (const p of ownedPicks) {
+        const i = picks.indexOf(p);
+        if (i >= 0) picks.splice(i, 1);
+        p.geometry?.dispose();
+        disposeMaterial(p.material);
+      }
+      ownedPicks.length = 0;
+      removeAll(meters, ownedMeters);
+      removeAll(screens, ownedScreens);
+      group.traverse((o) => {
+        if (o === group) return;
+        o.geometry?.dispose();
+        if (Array.isArray(o.material)) o.material.forEach(disposeMaterial);
+        else disposeMaterial(o.material);
+      });
+      group.clear();
+      slotPiles.clear();
+      slotMeterPiles.clear();
+      slotMetering = false;
+    }
+    return function rebuild(...args) {
+      cleanup();
+      build(sk, ...args);
+      flushPiles(group, slotPiles, slotMeterPiles, ownedMeters);
+      group.traverse((o) => {
+        if (o.isLight) o.layers.enable(1);
+        if (o.material?.isMeshStandardMaterial && !o.material.transparent) {
+          o.castShadow = o.receiveShadow = o.layers.isEnabled(1);
+        }
+      });
+    };
+  }
+  function finish() {
+    flushPiles(scene, piles, meterPiles);
+  }
+  const api = { scene, solid, box, tube, mesh, screen, painted, pick, anchor, updates, frames, picks, anchors, finish, slot, paintScreens, meterMesh, meter, setMeters };
+  return api;
 }
 
 // Digits in equal cells, so a shown number keeps its digits in place; the

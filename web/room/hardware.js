@@ -109,7 +109,7 @@ function instrument(k, id, x, w, title, faces) {
   faces.push({ id, x, w, paint, ownerAt: uv => screenOwner(id, shown, uv) });
 }
 
-export function hardware(k, d) {
+export function hardware(k, d, prefs = {}) {
   const { box, pick } = k;
   const faces = [];
   instrument(k, "Processor", -8.38, 8.68, "Processor", faces);
@@ -152,28 +152,84 @@ export function hardware(k, d) {
   const fast = d.machine.fast_threads, other = d.threads.map((_, i) => i).filter((i) => !fast.includes(i));
   const half = Math.ceil(fast.length / 2);
   const rows = [fast.slice(0, half), fast.slice(half), other].filter((r) => r.length);
-  const indicators = [], points = [], order = [], vents = [];
   const n = 8;
-  box(ink, -8.08, 0.105, -3.8, 9.25, 0.21, 4.87, 0.1);
-  rows.forEach((ids, j) => {
-    const pitch = 9 / ids.length, z = -6.15 + (j + 0.5) * 4.7 / rows.length, w = pitch * 0.935, h = 2.39 - j * 0.61;
-    ids.forEach((i, a) => {
-      const x = -8.08 + (a - (ids.length - 1) / 2) * pitch;
-      box("#455462", x, h / 2 + 0.2, z, w, h, 1.24, 0.095);
-      box(black, x, h / 2 + 0.2, z + 0.59, w * 0.9, h - 0.09, 0.13, 0.055);
-      for (let b = 0; b < 5; b++) box(ink, x, h + 0.21, z - 0.39 + b * 0.16, w * 0.64, 0.024, 0.084);
-      for (let b = 0; b < n; b++) points.push([x, 0.31 + (h - 0.22) * (b + 0.5) / n, z + 0.664, w * 0.73, (h - 0.22) / n * 0.69,
-      0.037]);
-      indicators.push([x, h + 0.216, z + 0.426, w * 0.72, 0.035, 0.104]);
-      vents.push({ x, y: h + 0.224, z: z - 0.07, w: w * 0.6, h: 0.74, vent: true, rx: -Math.PI / 2, temp: d2 => d2.cpu.temperature_c });
-      order.push(i);
-      pick("cpu" + i, x, h / 2 + 0.2, z, w, h, 1.3);
+
+  const setCpu = k.slot((sk, style = "blades") => {
+    const indicators = [], points = [], order = [], vents = [];
+    sk.box(ink, -8.08, 0.105, -3.8, 9.25, 0.21, 4.87, 0.1);
+    const pointGeo = style === "glass"
+      ? new T.CylinderGeometry(0.5, 0.5, 1, 20)
+      : style === "deck"
+        ? new RoundedBoxGeometry(1, 1, 1, 1, 0.16)
+        : new T.BoxGeometry();
+    const indGeo = style === "glass" ? new T.CylinderGeometry(0.5, 0.5, 1, 20) : new T.BoxGeometry();
+
+    rows.forEach((ids, j) => {
+      const pitch = 9 / ids.length, z = -6.15 + (j + 0.5) * 4.7 / rows.length, w = pitch * 0.935;
+      const h = style === "deck" ? 1.05 - j * 0.18 : 2.39 - j * 0.61;
+      ids.forEach((i, a) => {
+        const x = -8.08 + (a - (ids.length - 1) / 2) * pitch;
+        if (style === "glass") {
+          const r = Math.min(w * 0.44, 0.52);
+          sk.tube("#1d2732", x, 0.29, z, r * 1.06, 0.18);
+          sk.mesh(new T.CylinderGeometry(r, r, h - 0.16, 20),
+            new T.MeshStandardMaterial({ color: "#b8daee", transparent: true, opacity: 0.24, roughness: 0.12, depthWrite: false }),
+            x, 0.3 + (h - 0.16) / 2, z);
+          sk.tube("#2b3946", x, 0.22 + h, z, r * 1.04, 0.12);
+          for (let b = 0; b < n; b++) {
+            points.push([x, 0.42 + (h - 0.34) * (b + 0.5) / n, z, r * 1.48, (h - 0.34) / n * 0.62, r * 1.48]);
+          }
+          indicators.push([x, 0.29 + h, z, r * 1.28, 0.04, r * 1.28]);
+          vents.push({ x, y: 0.31 + h, z, w: r * 1.4, h: r * 1.4, vent: false, rx: -Math.PI / 2, temp: d2 => d2.cpu.temperature_c });
+        } else if (style === "copper") {
+          sk.box("#222b33", x, h / 2 + 0.2, z, w * 0.78, h, 1.04, 0.06);
+          const fins = 6;
+          for (let f = 0; f < fins; f++) {
+            sk.box(f % 2 ? "#d59a6c" : "#b97349", x, 0.36 + (h - 0.24) * f / (fins - 1), z - 0.02, w * 0.96, 0.065, 1.22, 0.02);
+          }
+          sk.box(black, x, h / 2 + 0.2, z + 0.56, w * 0.58, h - 0.12, 0.12, 0.04);
+          for (let b = 0; b < n; b++) points.push([x, 0.32 + (h - 0.24) * (b + 0.5) / n, z + 0.632, w * 0.44, (h - 0.24) / n * 0.64, 0.036]);
+          indicators.push([x, h + 0.22, z + 0.42, w * 0.7, 0.038, 0.1]);
+          vents.push({ x, y: h + 0.23, z: z - 0.05, w: w * 0.68, h: 0.8, vent: true, rx: -Math.PI / 2, temp: d2 => d2.cpu.temperature_c });
+        } else if (style === "deck") {
+          sk.box("#293440", x, h / 2 + 0.2, z, w, h, 1.26, 0.09);
+          sk.box(black, x, h + 0.21, z, w * 0.88, 0.05, 1.06, 0.025);
+          for (let b = 0; b < n; b++) {
+            const col = b % 2, row = Math.floor(b / 2);
+            const tx = x + (col - 0.5) * w * 0.36;
+            const tz = z + (row / 3 - 0.5) * 0.72;
+            points.push([tx, h + 0.255, tz, w * 0.3, 0.05, 0.18]);
+          }
+          indicators.push([x, h + 0.18, z + 0.625, w * 0.74, 0.055, 0.035]);
+          vents.push({ x, y: h + 0.26, z, w: w * 0.7, h: 0.8, vent: false, rx: -Math.PI / 2, temp: d2 => d2.cpu.temperature_c });
+        } else if (style === "obsidian") {
+          sk.box("#101720", x, h / 2 + 0.2, z, w * 0.94, h, 1.18, 0.05);
+          sk.box("#2d3d4d", x, h + 0.21, z, w * 0.94, 0.045, 1.18, 0.02);
+          sk.box(black, x, h / 2 + 0.2, z + 0.58, w * 0.24, h - 0.16, 0.06, 0.015);
+          for (let b = 0; b < n; b++) points.push([x, 0.34 + (h - 0.26) * (b + 0.5) / n, z + 0.62, w * 0.13, (h - 0.26) / n * 0.74, 0.035]);
+          indicators.push([x, h + 0.236, z + 0.52, w * 0.8, 0.028, 0.04]);
+          vents.push({ x, y: h + 0.24, z: z - 0.06, w: w * 0.6, h: 0.7, vent: false, rx: -Math.PI / 2, temp: d2 => d2.cpu.temperature_c });
+        } else {
+          // Default: stepped server blades.
+          sk.box("#455462", x, h / 2 + 0.2, z, w, h, 1.24, 0.095);
+          sk.box(black, x, h / 2 + 0.2, z + 0.59, w * 0.9, h - 0.09, 0.13, 0.055);
+          for (let b = 0; b < 5; b++) sk.box(ink, x, h + 0.21, z - 0.39 + b * 0.16, w * 0.64, 0.024, 0.084);
+          for (let b = 0; b < n; b++) points.push([x, 0.31 + (h - 0.22) * (b + 0.5) / n, z + 0.664, w * 0.73, (h - 0.22) / n * 0.69, 0.037]);
+          indicators.push([x, h + 0.216, z + 0.426, w * 0.72, 0.035, 0.104]);
+          vents.push({ x, y: h + 0.224, z: z - 0.07, w: w * 0.6, h: 0.74, vent: true, rx: -Math.PI / 2, temp: d2 => d2.cpu.temperature_c });
+        }
+        order.push(i);
+        sk.pick("cpu" + i, x, h / 2 + 0.2, z, w, h, 1.3);
+      });
     });
+    lights(sk, indGeo, indicators, (d2) => order.map((i) => thread(d2, i, 1)[0]));
+    lights(sk, pointGeo, points, (d2) => order.flatMap((i) => thread(d2, i, n)));
+    heatGlow(sk, d, vents);
+    haze(sk, d, [{ x: -8.08, z: -3.8, y: 2.45, h: 1.8, w: 6.5, slowed: d2 => d2.cpu.slowed }]);
   });
-  lights(k, new T.BoxGeometry(), indicators, (d2) => order.map((i) => thread(d2, i, 1)[0]));
-  lights(k, new T.BoxGeometry(), points, (d2) => order.flatMap((i) => thread(d2, i, n)));
-  heatGlow(k, d, vents);
-  haze(k, d, [{ x: -8.08, z: -3.8, y: 2.45, h: 1.8, w: 6.5, slowed: d2 => d2.cpu.slowed }]);
+
+  setCpu(prefs.cpu || "blades");
+
   const gigabytes = d.machine.memory_total / 2 ** 30;
   const unit = Math.max(1, 2 ** Math.ceil(Math.log2(gigabytes / 128)));
   const count = Math.ceil(gigabytes / unit);
@@ -184,4 +240,5 @@ export function hardware(k, d) {
   0.5) * 4.36, 0.701, -3.8 + ((Math.floor(i / cols) + 0.5) / depth - 0.5) * 4.42, 3.52 / cols, 0.135, 3.33 / depth]), (d2) => memory(
   d2, count));
   k.anchor("Processor", -8.08, 1.2, -3.8, 9.3, 2.6, 4.9);
+  return { setCpu };
 }

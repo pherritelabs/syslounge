@@ -358,6 +358,7 @@ export function panels(k, rig, bots, refresh) {
   rig.dismiss = dismiss;
   function select(value) {
     if (!value) return close();
+    k.closeSettings?.(false);
     id = value;
     info.hidden = false;
     const b = bots.find((o) => o.key === id);
@@ -400,8 +401,9 @@ export function panels(k, rig, bots, refresh) {
   canvas.addEventListener("pointerleave", () => places.hide());
   addEventListener("keydown", (e) => {
     if (e.key !== "Escape") return;
-    // Escape ends the many labels first; a second Escape closes the panel.
+    // Escape ends the many labels first, then settings, then the details panel.
     if (places.open()) places.toggleAll(false, what);
+    else if (!document.querySelector("#preferences")?.hidden) k.closeSettings?.(true);
     else close();
   });
   function selectRow(key) {
@@ -413,6 +415,7 @@ export function panels(k, rig, bots, refresh) {
     $("footer").hidden = !section.hidden;
     $("#list").textContent = section.hidden ? "List view" : "Room view";
     if (!section.hidden) {
+      k.closeSettings?.(false);
       dismiss();
       list(data, selectRow);
     } else rig.reset();

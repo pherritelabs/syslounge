@@ -17,6 +17,7 @@ import { workshop } from "./room/workshop.js";
 import { door } from "./room/door.js";
 import { crew } from "./robots/crew.js";
 import { cameraRig } from "./camera.js";
+import { resolvePreferences, applyTheme, matchingTheme } from "./room/styles.js";
 
 const $ = (s) => document.querySelector(s);
 const priv = () => new URL(location.href).searchParams.has("private");
@@ -58,22 +59,46 @@ async function startRoom(canvas, context, feed, first) {
   document.querySelector("main").append(canvas);
   const scene = new T.Scene(), k = kit(scene);
   k.rest = false;
-  const dialog = $("#preferences"), settings = $("#settings");
+  const prefsPanel = $("#preferences"), settings = $("#settings"), closeSettingsBtn = $("#close-settings");
   const extras = $("#extras"), pastime = $("#pastime"), mood = $("#mood");
+  const floor = $("#floor"), lounge = $("#lounge"), shelf = $("#shelf"), desk = $("#desk"), cpu = $("#cpu");
   const over = $("#over"), motion = $("#motion");
+  const themeButtons = [...prefsPanel.querySelectorAll("[data-theme]")];
   const metersPanel = $("#meters");
   const storeKey = "syslounge.room";
   const unavailable = () => { $("#saved").textContent = "For this visit only"; };
+  let saved = null;
   try {
-    const saved = JSON.parse(localStorage.getItem(storeKey));
-    extras.checked = saved?.extras !== false;
-    if ([...pastime.options].some(o => o.value === saved?.pastime)) pastime.value = saved.pastime;
-    if ([...mood.options].some(o => o.value === saved?.mood)) mood.value = saved.mood;
-    if ([...motion.options].some(o => o.value === saved?.motion)) motion.value = saved.motion;
-    over.checked = saved?.meters !== false;
+    saved = JSON.parse(localStorage.getItem(storeKey));
   } catch { unavailable(); }
-  const preferences = () => ({ extras: extras.checked, pastime: pastime.value, mood: mood.value, meters: over.checked, motion: motion.value });
-  k.preferences = preferences();
+  const writeControls = (p) => {
+    extras.checked = p.extras;
+    over.checked = p.meters;
+    mood.value = p.mood;
+    motion.value = p.motion;
+    pastime.value = p.pastime;
+    floor.value = p.floor;
+    lounge.value = p.lounge;
+    shelf.value = p.shelf;
+    desk.value = p.desk;
+    cpu.value = p.cpu;
+    const active = matchingTheme(p);
+    for (const btn of themeButtons) btn.setAttribute("aria-pressed", String(btn.dataset.theme === active));
+  };
+  const readControls = () => resolvePreferences({
+    extras: extras.checked,
+    meters: over.checked,
+    mood: mood.value,
+    motion: motion.value,
+    pastime: pastime.value,
+    floor: floor.value,
+    lounge: lounge.value,
+    shelf: shelf.value,
+    desk: desk.value,
+    cpu: cpu.value
+  });
+  k.preferences = resolvePreferences(saved);
+  writeControls(k.preferences);
   metersPanel.hidden = !k.preferences.meters;
   const paintMood = () => {
     document.body.classList.toggle("mood-day", k.preferences.mood === "day");
@@ -81,9 +106,9 @@ async function startRoom(canvas, context, feed, first) {
   };
   paintMood();
   const d = first, plan = layout(d), rig = cameraRig(renderer, d.gpus.length, plan.front.storageX);
-  studio(k, renderer, plan);
-  hardware(k, d);
-  workshop(k, plan, k.preferences.pastime === "bare");
+  const roomStudio = studio(k, renderer, plan, { floor: k.preferences.floor, bare: k.preferences.pastime === "bare" });
+  const roomHardware = hardware(k, d, k.preferences);
+  const roomWorkshop = workshop(k, plan, k.preferences);
   network(k, d);
   graphics(k, d);
   storage(k, d, plan);
@@ -115,24 +140,50 @@ async function startRoom(canvas, context, feed, first) {
     refresh();
   };
   repaint();
+  const closeSettings = (resetCamera = true) => {
+    if (prefsPanel.hidden) return;
+    prefsPanel.hidden = true;
+    settings.setAttribute("aria-pressed", "false");
+    if (resetCamera) rig.reset();
+  };
+  k.closeSettings = closeSettings;
   settings.hidden = false;
-  settings.onclick = () => dialog.showModal();
-  dialog.onchange = () => {
-    const wasBare = k.preferences.pastime === "bare";
-    k.preferences = preferences();
-    try { localStorage.setItem(storeKey, JSON.stringify(k.preferences)); } catch { unavailable(); }
-    k.retune?.(k.preferences);
-    k.setMeters?.(k.preferences.meters);
+  settings.onclick = () => {
+    if (!prefsPanel.hidden) return closeSettings(true);
+    rig.dismiss?.();
+    prefsPanel.hidden = false;
+    settings.setAttribute("aria-pressed", "true");
+    rig.reset();
+  };
+  closeSettingsBtn.onclick = () => closeSettings(true);
+  const applyPreferences = (next) => {
+    const prev = k.preferences;
+    const prevBare = prev.pastime === "bare";
+    const nextBare = next.pastime === "bare";
+    k.preferences = next;
+    writeControls(next);
+    try { localStorage.setItem(storeKey, JSON.stringify(next)); } catch { unavailable(); }
+    if (prev.floor !== next.floor || prevBare !== nextBare) roomStudio.setFloor(next.floor, nextBare);
+    if (prev.lounge !== next.lounge || prevBare !== nextBare) roomWorkshop.setLounge(next.lounge, nextBare);
+    if (prev.shelf !== next.shelf || prevBare !== nextBare) roomWorkshop.setShelf(next.shelf, nextBare);
+    if (prev.desk !== next.desk) roomWorkshop.setDesk(next.desk);
+    if (prevBare !== nextBare) roomWorkshop.setDecor(nextBare);
+    if (prev.cpu !== next.cpu) roomHardware.setCpu(next.cpu);
+    k.retune?.(next);
+    k.setMeters?.(next.meters);
     renderer.shadowMap.needsUpdate = true;
     draw.invalidate();
     flash();
-    metersPanel.hidden = !k.preferences.meters;
+    metersPanel.hidden = !next.meters;
     paintMood();
-    // The décor is built with the room: a change of bare-ness rebuilds it.
-    if (wasBare !== (k.preferences.pastime === "bare")) return location.reload();
     refresh();
   };
-  dialog.onkeydown = e => e.stopPropagation();
+  prefsPanel.onchange = () => applyPreferences(readControls());
+  prefsPanel.querySelector("form").onsubmit = (e) => { e.preventDefault(); closeSettings(true); };
+  for (const btn of themeButtons) {
+    btn.onclick = () => applyPreferences(applyTheme(k.preferences, btn.dataset.theme));
+  }
+  prefsPanel.onkeydown = (e) => { if (e.key !== "Escape") e.stopPropagation(); };
   // A card in the middle of the room while no agent is found yet.
   const card = document.createElement("div");
   card.id = "no-agents";
