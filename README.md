@@ -4,6 +4,8 @@ See what your PC and AI agents are up to.
 
 SysLounge is a system monitor for Linux and Windows in the shape of a live 3D room in your browser. Watch your processor, memory, graphics card and network, and see which AI coding agent is using what.
 
+[Try the interactive demo](https://pherrite.com/syslounge/demo/) · [Download v0.2.0](https://github.com/pherritelabs/syslounge/releases/tag/v0.2.0) · [Changelog](CHANGELOG.md)
+
 ![SysLounge live 3D room](docs/room.png)
 
 ## Early version
@@ -32,10 +34,10 @@ The installer checks the SHA-256 sum before unpacking, installs to `~/.local/bin
 
 ### Windows
 
-Download `syslounge-<version>-windows-x86_64.zip` and `SHA256SUMS` from the [releases page](https://github.com/pherritelabs/syslounge/releases), check the hash in PowerShell:
+Download the [Windows x64 ZIP](https://github.com/pherritelabs/syslounge/releases/download/v0.2.0/syslounge-v0.2.0-windows-x86_64.zip) and [SHA256SUMS](https://github.com/pherritelabs/syslounge/releases/download/v0.2.0/SHA256SUMS). Check the hash in PowerShell:
 
 ```powershell
-Get-FileHash .\syslounge-<version>-windows-x86_64.zip -Algorithm SHA256
+Get-FileHash .\syslounge-v0.2.0-windows-x86_64.zip -Algorithm SHA256
 ```
 
 Compare it with the matching line in `SHA256SUMS`, unpack the zip, and run `syslounge.exe` (or `.\syslounge.exe demo`). `syslounge autostart` is Linux-only for now.
@@ -116,14 +118,15 @@ See [What it costs](docs/what-it-costs.md) for the full measurements and how to 
 
 ## Coming next
 
-- An online demo
 - The work of Grok and Antigravity
 - Servers left running
 - Drive traffic by session
 
 ## Remove
 
-If you enabled autostart, stop and remove the user unit first:
+**Windows** — Close SysLounge and delete the extracted folder.
+
+**Linux** — If you enabled autostart, stop and remove the user unit first:
 
 ```sh
 syslounge autostart off
