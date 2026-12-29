@@ -61,7 +61,7 @@ async function startRoom(canvas, context, feed, first) {
   k.rest = false;
   const prefsPanel = $("#preferences"), settings = $("#settings"), closeSettingsBtn = $("#close-settings");
   const extras = $("#extras"), pastime = $("#pastime"), mood = $("#mood");
-  const floor = $("#floor"), lounge = $("#lounge"), shelf = $("#shelf"), desk = $("#desk"), cpu = $("#cpu");
+  const floor = $("#floor"), lounge = $("#lounge"), rug = $("#rug"), shelf = $("#shelf"), board = $("#board"), desk = $("#desk"), cpu = $("#cpu");
   const ram = $("#ram"), net = $("#net"), gpu = $("#gpu"), bat = $("#battery");
   const gpuField = $("#gpu-field"), batteryField = $("#battery-field");
   const over = $("#over"), motion = $("#motion");
@@ -81,7 +81,9 @@ async function startRoom(canvas, context, feed, first) {
     pastime.value = p.pastime;
     floor.value = p.floor;
     lounge.value = p.lounge;
+    rug.value = p.rug;
     shelf.value = p.shelf;
+    board.value = p.board;
     desk.value = p.desk;
     cpu.value = p.cpu;
     ram.value = p.ram;
@@ -99,7 +101,9 @@ async function startRoom(canvas, context, feed, first) {
     pastime: pastime.value,
     floor: floor.value,
     lounge: lounge.value,
+    rug: rug.value,
     shelf: shelf.value,
+    board: board.value,
     desk: desk.value,
     cpu: cpu.value,
     ram: ram.value,
@@ -176,8 +180,10 @@ async function startRoom(canvas, context, feed, first) {
     writeControls(next);
     try { localStorage.setItem(storeKey, JSON.stringify(next)); } catch { unavailable(); }
     if (prev.floor !== next.floor || prevBare !== nextBare) roomStudio.setFloor(next.floor, nextBare);
-    if (prev.lounge !== next.lounge || prevBare !== nextBare) roomWorkshop.setLounge(next.lounge, nextBare);
+    if (prev.lounge !== next.lounge) roomWorkshop.setLounge(next.lounge);
+    if (prev.rug !== next.rug || prevBare !== nextBare) roomWorkshop.setRug(next.rug, nextBare);
     if (prev.shelf !== next.shelf || prevBare !== nextBare) roomWorkshop.setShelf(next.shelf, nextBare);
+    if (prev.board !== next.board || prevBare !== nextBare) roomWorkshop.setBoard(next.board, nextBare);
     if (prev.desk !== next.desk) roomWorkshop.setDesk(next.desk);
     if (prevBare !== nextBare) roomWorkshop.setDecor(nextBare);
     if (prev.cpu !== next.cpu) roomHardware.setCpu(next.cpu);

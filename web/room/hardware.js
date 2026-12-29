@@ -1,7 +1,7 @@
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { ink, black, steel, text, digits, canvas } from "./kit.js";
+import { ink, black, steel, gold, text, digits, canvas } from "./kit.js";
 import { readings, screenOwner, dividerAt, rowY } from "../readings.js";
 import { thread, memory, intensity } from "../lights.js";
 import { heatGlow, haze } from "./heat.js";

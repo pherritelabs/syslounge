@@ -1,11 +1,13 @@
-// Pure style and theme definitions for room customization (Waves 1 & 2).
+// Pure style and theme definitions for room customization (Waves 1 & 2 + lounge/board polish).
 // No DOM or Three.js dependencies so Node unit tests can cover validation.
 
 export const STYLES = {
   mood: ["evening", "day", "night"],
   floor: ["oak", "walnut", "birch", "herringbone", "concrete"],
-  lounge: ["petrol", "cognac", "midnight", "sage"],
+  lounge: ["petrol", "cognac", "midnight", "sage", "daybed"],
+  rug: ["terracotta", "oatmeal", "midnight", "kilim", "checkered"],
   shelf: ["credenza", "library", "vinyl", "filing", "gallery"],
+  board: ["flowchart", "chalk", "cork", "glass", "kanban", "pegboard"],
   desk: ["modern", "crt", "dual", "ultrawide", "mainframe"],
   cpu: ["blades", "glass", "copper", "deck", "obsidian"],
   ram: ["grid", "dimm", "core", "blocks"],
@@ -24,7 +26,9 @@ export const DEFAULTS = {
   motion: "auto",
   floor: "oak",
   lounge: "petrol",
+  rug: "terracotta",
   shelf: "credenza",
+  board: "flowchart",
   desk: "modern",
   cpu: "blades",
   ram: "grid",
@@ -33,7 +37,7 @@ export const DEFAULTS = {
   battery: "wall"
 };
 
-const VISUAL_KEYS = ["mood", "floor", "lounge", "shelf", "desk", "cpu", "ram", "net", "gpu", "battery"];
+const VISUAL_KEYS = ["mood", "floor", "lounge", "rug", "shelf", "board", "desk", "cpu", "ram", "net", "gpu", "battery"];
 
 export const THEMES = {
   workshop: {
@@ -41,7 +45,9 @@ export const THEMES = {
     mood: "evening",
     floor: "oak",
     lounge: "petrol",
+    rug: "terracotta",
     shelf: "credenza",
+    board: "flowchart",
     desk: "modern",
     cpu: "blades",
     ram: "grid",
@@ -54,7 +60,9 @@ export const THEMES = {
     mood: "night",
     floor: "walnut",
     lounge: "midnight",
+    rug: "midnight",
     shelf: "vinyl",
+    board: "kanban",
     desk: "dual",
     cpu: "obsidian",
     ram: "dimm",
@@ -67,7 +75,9 @@ export const THEMES = {
     mood: "evening",
     floor: "herringbone",
     lounge: "cognac",
+    rug: "kilim",
     shelf: "filing",
+    board: "cork",
     desk: "crt",
     cpu: "copper",
     ram: "core",
@@ -80,7 +90,9 @@ export const THEMES = {
     mood: "day",
     floor: "birch",
     lounge: "sage",
+    rug: "oatmeal",
     shelf: "gallery",
+    board: "glass",
     desk: "ultrawide",
     cpu: "glass",
     ram: "blocks",
@@ -88,6 +100,12 @@ export const THEMES = {
     gpu: "liquid",
     battery: "cylinder"
   }
+};
+
+const RUG_BY_LOUNGE = {
+  cognac: "oatmeal",
+  sage: "oatmeal",
+  midnight: "midnight"
 };
 
 export function resolvePreferences(saved) {
@@ -98,6 +116,10 @@ export function resolvePreferences(saved) {
   };
   for (const [key, allowed] of Object.entries(STYLES)) {
     out[key] = allowed.includes(src[key]) ? src[key] : DEFAULTS[key];
+  }
+  // Migrate Wave 1/2 saved preferences that did not store `rug` separately.
+  if (!STYLES.rug.includes(src.rug) && Object.hasOwn(RUG_BY_LOUNGE, out.lounge)) {
+    out.rug = RUG_BY_LOUNGE[out.lounge];
   }
   return out;
 }
