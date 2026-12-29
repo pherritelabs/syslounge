@@ -15,10 +15,16 @@ const SHELF = [-8.08, 1.82, Math.PI, "stand"];
 const still = (b) => distance(b.pos, b.goal) < 0.01;
 export const hidden = (b) => b.vis < 0.05;
 
-// Keep each robot at its station until its activity changes.
+// Keep each robot at its station until its activity changes, or reclaim a
+// newly freed built seat if it was previously placed in overflow.
 export function settle(b, s, bots, plan, walls) {
   const type = b.cafe ? "cafe" : b.local?.busy ? "gpu" : s ? place(s) : "lounge";
-  if (b.type === type) return;
+  if (b.type === type) {
+    if (!b.overflow) return;
+    const built = type === "lounge" ? plan.slots.rest : plan.slots[type] || [];
+    const hasFree = built.some((p) => bots.every((o) => o === b || distance(p, o.goal) >= b.radius + o.radius));
+    if (!hasFree) return;
+  }
   b.late = 0;
   assign(b, type, bots, plan, walls);
 }
@@ -45,11 +51,17 @@ export function household({ bots, plan, walls, instant, create }) {
     const working = all.some(r => r.local?.busy || (session(r) && place(session(r)) !== "rest"));
     const present = new Set(bots.filter(b => b.type !== "door").map(b => b.key));
     const eligible = idle.filter(r => extras || !working || r.local || r.s || present.has(r.key) || pending.includes(r.key) || !bots.length);
-    const seats = new Set(eligible.slice(0, plan.slots.rest.length));
+    const restHelpers = d.sessions.reduce((n, s) => n + (s.helpers ?? []).filter((a) => place(a) === "rest").length, 0);
+    const sofaFree = Math.max(0, plan.slots.rest.length - restHelpers);
+    const seats = new Set();
+    for (const r of eligible) {
+      if (seats.size < sofaFree || r.local || r.s) seats.add(r);
+    }
+    const remaining = eligible.filter((r) => !seats.has(r));
     // Extra seats are independent of the waiting rug.
     const capacity = extras && pastime !== "bare" ? plan.slots.cafe.length : 0;
-    const cafe = new Set(eligible.slice(seats.size, seats.size + capacity));
-    const away = new Set(idle.filter(r => !seats.has(r) && !cafe.has(r)));
+    const cafe = new Set(remaining.slice(0, capacity));
+    const away = new Set(idle.filter((r) => !seats.has(r) && !cafe.has(r)));
     const people = all.filter(r => !away.has(r));
     const rank = new Map((d.arrived ?? []).map((key, i) => [key, i]));
     // Someone who has gone again before its turn does not come in at all.

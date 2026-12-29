@@ -4,6 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { residents } from "./residents.js";
 import { household, hidden } from "./robots/household.js";
+import { assign } from "./robots/stations.js";
 import { seedOf } from "./robots/poses.js";
 import { layout } from "./layout.js";
 import { grow, crosses, distance } from "./robots/paths.js";
@@ -387,5 +388,70 @@ test("a slow first frame never spawns overlapping robots in the doorway", () => 
     assert(there(b), `${b.key} did not reach seat: pos=${b.pos} goal=${b.goal}`);
     const clear = clearedAt.get(b.key) - spawnedAt.get(b.key);
     assert(clear <= 3, `${b.key} took ${clear.toFixed(2)}s to clear the door rug`);
+  }
+});
+
+test("resting helpers count toward sofa capacity so extra residents sit at cafe or leave", () => {
+  const plan = layout(snapshot(0, {}));
+  const walls = plan.blocks.map((r) => grow(r, 0.74));
+  const makeFixture = (extras, pastime = "mix") => {
+    const bots = [];
+    const house = household({
+      bots, plan, walls, instant: true,
+      create(r) {
+        const b = { key: r.key, agent: r.agent, radius: 0.742, seed: seedOf(r.key), helper: false };
+        bots.push(b);
+        return b;
+      }
+    });
+    const session = {
+      key: "codex:1",
+      project: "Quarry",
+      activity: "rest",
+      steps: [{ kind: "finished", count: 1, at_ms: 0 }],
+      helpers: [
+        { id: "h1", activity: "rest", steps: [{ kind: "finished", count: 1, at_ms: 0 }] },
+        { id: "h2", activity: "rest", steps: [{ kind: "finished", count: 1, at_ms: 0 }] }
+      ]
+    };
+    const d = {
+      sessions: [session],
+      residents: [
+        { key: "codex", agent: "codex", state: "working", s: "codex:1" },
+        { key: "opencode", agent: "opencode", state: "open" },
+        { key: "claude", agent: "claude", state: "open" }
+      ],
+      arrived: ["codex", "opencode", "claude"]
+    };
+    // Add the two resting helpers on the sofa just as crew.js does.
+    for (const a of session.helpers) {
+      const hb = { key: `${session.key}/${a.id}`, agent: "codex", radius: 0.475, seed: seedOf(a.id), helper: true, s: session, a, vis: 1 };
+      bots.push(hb);
+      assign(hb, "rest", bots, plan, walls);
+    }
+    house.update(d, extras, pastime);
+    for (let f = 0; f < 60 * 25; f++) {
+      house.step(1 / 60, f / 60);
+      for (const b of [...bots]) if (b.done) bots.splice(bots.indexOf(b), 1);
+    }
+    return bots;
+  };
+
+  // Case A: extras off — open residents leave instead of standing in overflow.
+  const withoutExtras = makeFixture(false);
+  assert.equal(withoutExtras.find((b) => b.key === "opencode"), undefined, "opencode should leave when sofa is full and extras are off");
+  assert.equal(withoutExtras.find((b) => b.key === "claude"), undefined, "claude should leave when sofa is full and extras are off");
+  assert(withoutExtras.find((b) => b.key === "codex"), "finished session stays on sofa");
+  for (const b of withoutExtras) {
+    assert(!b.overflow, `${b.key} should not stand in overflow`);
+  }
+
+  // Case B: extras on — open residents move to cafe seats, never overflow.
+  const withExtras = makeFixture(true, "mix");
+  for (const key of ["opencode", "claude"]) {
+    const b = withExtras.find((o) => o.key === key);
+    assert(b, `${key} should remain in cafe when extras are on`);
+    assert.equal(b.type, "cafe", `${key} should sit at cafe`);
+    assert(!b.overflow, `${key} should not stand in overflow`);
   }
 });
