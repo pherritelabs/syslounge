@@ -3,6 +3,7 @@
 //! Known limit: only NVIDIA cards are read so far. AMD and Intel cards do not
 //! show up yet.
 
+pub(crate) mod models;
 mod nvidia;
 
 pub use nvidia::nvidia;

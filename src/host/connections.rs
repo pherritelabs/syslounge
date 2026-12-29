@@ -137,6 +137,27 @@ impl Links {
         })
     }
 
+    /// Restrict the search to actual clients, even on a busy desktop.
+    pub(crate) fn clients_of(
+        &self,
+        id: ProcId,
+        hidden_port: Option<u16>,
+        router: Option<ProcId>,
+    ) -> impl Iterator<Item = ProcId> + '_ {
+        self.servers.iter().filter_map(move |(&client, ends)| {
+            ends.iter()
+                .any(|&(owner, port)| match owner {
+                    Owner::Program(server) => {
+                        server == id
+                            || (Some(server) == router && port == crate::gpu::models::BASALT_PORT)
+                    }
+                    Owner::Hidden => Some(port) == hidden_port,
+                    Owner::Unknown => false,
+                })
+                .then_some(client)
+        })
+    }
+
     /// Every client with the server it has connected to, if both can be seen.
     pub(crate) fn programs(&self) -> impl Iterator<Item = (ProcId, ProcId)> {
         self.servers.iter().flat_map(|(&client, servers)| {

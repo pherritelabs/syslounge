@@ -33,7 +33,7 @@ const OLLAMA_PORT: u16 = 11434;
 /// hands its work to a helper, but has nothing to do with what it started.
 ///
 /// Known limits:
-/// - A server other than Ollama that works through a helper program is not
+/// - A server other than Ollama or the local Basalt router that works through a helper program is not
 ///   recognised by the connections to it. The helper's use is `Unknown`, or
 ///   `Certain` if a session started it, even if another session asks.
 /// - A server in a container with a network of its own cannot be linked to a
@@ -49,6 +49,7 @@ const OLLAMA_PORT: u16 = 11434;
 ///   after it disconnected.
 #[derive(Default)]
 pub struct GpuAskers {
+    pub(crate) qwen: HashSet<ProcId>,
     /// When each session was last seen connected, by the program it was
     /// connected to.
     seen: HashMap<ProcId, HashMap<SessionKey, Instant>>,
@@ -74,14 +75,25 @@ impl GpuAskers {
             let Some((stat, owner)) = table.get(&program.pid).zip(owners.get(&program.pid)) else {
                 continue;
             };
+            let qwen = self.qwen.contains(&stat.id);
+            let label;
+            let owner = if (qwen || stat.name == "basalt") && matches!(owner, Owner::Program(_)) {
+                label = Owner::Program(if qwen { "Qwen 4" } else { "basalt" }.into());
+                &label
+            } else {
+                owner
+            };
             let server = server(table, owners, stat);
             self.look(&server, table, owners, links, now);
             let askers = self.askers(&server);
-            let new = GpuUse {
+            let mut new = GpuUse {
                 load: program.load,
                 memory_bytes: program.memory,
                 ..who(owner, inferred.contains(&program.pid), &server, askers)
             };
+            if qwen && matches!(owner, Owner::Session(_)) {
+                new.through = Some("Qwen 4".into());
+            }
             match users.iter_mut().find(|user| is_same_row(user, &new)) {
                 Some(user) => {
                     user.load += new.load;
@@ -115,11 +127,18 @@ impl GpuAskers {
         now: Instant,
     ) {
         for asked in server {
-            let ids = HashSet::from([asked.id]);
+            // Keep connections keyed by worker so a model switch clears them.
+            let router = (asked.name == "basalt")
+                .then(|| table.get(&asked.ppid))
+                .flatten()
+                .filter(|p| {
+                    matches!(p.name.as_str(), "python" | "python3") && session(owners, p).is_none()
+                })
+                .map(|p| p.id);
             let port = (asked.name == OLLAMA).then_some(OLLAMA_PORT);
-            for stat in table.values() {
-                if let Some(key) = session(owners, stat)
-                    && links.talks_to(stat.id, &ids, port)
+            for client in links.clients_of(asked.id, port, router) {
+                if is_in(table, &client)
+                    && let Some(Owner::Session(key)) = owners.get(&client.pid)
                 {
                     let seen = self.seen.entry(asked.id).or_default();
                     seen.insert(key.clone(), now);
@@ -326,6 +345,39 @@ mod tests {
     }
 
     type Found = (Owner, Confidence, Option<String>, Vec<SessionKey>);
+
+    #[test]
+    fn basalt_router_connects_a_session_only_on_its_model_port() {
+        let mut pc = Pc::new();
+        pc.add(50, 1, "python", program("python"));
+        pc.add(51, 50, "basalt", program("python"));
+        assert_eq!(
+            pc.user_of(51, &[(10, Some(50), 8000)], 0.),
+            unknown("basalt")
+        );
+        pc.askers.qwen.insert(pc.table[&51].id);
+        assert_eq!(pc.user(51, &[], 0.), unknown("Qwen 4"));
+        assert_eq!(
+            pc.user_of(51, &[(10, Some(50), 18088)], 1.),
+            likely("a", "Qwen 4")
+        );
+        assert_eq!(
+            pc.user_of(51, &[(20, Some(50), 18088)], 2.),
+            shared("Qwen 4", &["a", "b"])
+        );
+    }
+
+    #[test]
+    fn qwen_label_survives_direct_and_ollama_connections() {
+        let mut pc = Pc::with_ollama();
+        pc.add(51, SERVER, "llama-server", program("ollama"));
+        pc.askers.qwen.insert(pc.table[&51].id);
+        assert_eq!(pc.user(51, &[(10, SERVER)], 0.), likely("a", "Qwen 4"));
+        pc.add(52, 1, "llama-server", program("llama-server"));
+        pc.askers.qwen.insert(pc.table[&52].id);
+        assert_eq!(pc.user(52, &[], 0.), unknown("Qwen 4"));
+        assert_eq!(pc.user(52, &[(20, 52)], 1.), likely("b", "Qwen 4"));
+    }
 
     fn certain(id: &str) -> Found {
         (session(id), Confidence::Certain, None, Vec::new())

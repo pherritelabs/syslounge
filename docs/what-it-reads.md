@@ -6,9 +6,11 @@ In short:
 
 - It only watches, and never asks for admin rights. Run it as your normal user, not as root: see [Where it can be wrong](#where-it-can-be-wrong).
 - It starts no other programs except your browser (through `xdg-open`, with the local address as its only argument) when you run `syslounge` or `syslounge demo` in a graphical session without `--no-open`.
-- It sends nothing anywhere, and never connects to another computer. Its output goes to your terminal, or wherever you point it. `syslounge serve` and `syslounge` also give readings to browsers on this PC: see [The page](#the-page).
+- It never connects to another computer. Its output goes to your terminal, or wherever you point it. `syslounge serve` and `syslounge` also give readings to browsers on this PC: see [The page](#the-page).
 - It writes no files during normal use. Only `syslounge autostart on|off` writes or removes one systemd user unit: `$XDG_CONFIG_HOME/systemd/user/syslounge.service` (`~/.config/systemd/user/syslounge.service` if `XDG_CONFIG_HOME` is unset). It never overwrites or removes a unit it did not write, and never runs `systemctl` itself.
 - Of your own words it shows only names: those of projects, which are the folders you started an agent in, and those of running programs. A script of yours that you run by its name shows up under that name.
+
+For a single GPU worker per backend, SysLounge checks local model status at most once every ten seconds while that worker remains present. It uses only loopback HTTP GET requests to Basalt (`18088/v1/models`), llama.cpp (`8080/v1/models`) and Ollama (`11434/api/ps`). No credentials or session data are sent. It displays the fixed label “Qwen 4” only when one loaded model matches. It never displays arbitrary model paths or aliases. Other ports, authentication, multiple workers, ambiguous models or unavailable endpoints can leave the ordinary program label in place. A session connected to Basalt’s Python parent on port 18088 can be credited with the GPU work.
 
 ## Programs
 
@@ -141,6 +143,7 @@ To see the page on another device of yours, let a program that you trust pass it
 
 - It answers only requests that are meant for this address and this port. A web site that you visit cannot read it, also not one that points its own name at your PC.
 - It gives out three things: the readings (`/feed`, absent in `demo`), the files of the page (packed into the program or loaded into memory from `--page` at startup), and `/hello`, which answers `syslounge <version>` so a second `syslounge` run knows one is already listening. No request can lead to any other file.
+- Room settings (theme, station styles, mood, stage, meters, motion, extra robots, lounge choice, camera view, and onboarding tour state) are saved only in local browser storage for this address. The page never sends these choices to the server.
 - The page may load nothing from anywhere else. The browser is told to refuse it.
 - **Other people with an account on the same PC can open it too,** and see your project names. Don't use it on a PC that you share.
 

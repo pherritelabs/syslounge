@@ -918,6 +918,7 @@ struct Cards {
     last: Vec<GpuCard>,
     /// The programs that were on the cards then.
     programs: HashSet<ProcId>,
+    models: crate::gpu::models::Probe,
     askers: GpuAskers,
     /// Stands for the start of the PC. Unlike the system's own, instants
     /// counted from here also pass while it sleeps.
@@ -932,6 +933,7 @@ impl Cards {
             looked_at: None,
             last: Vec::new(),
             programs: HashSet::new(),
+            models: Default::default(),
             askers: GpuAskers::default(),
             boot: Instant::now(),
         }
@@ -951,6 +953,7 @@ impl Cards {
         self.programs = on_cards
             .filter_map(|program| Some(table.get(&program.pid)?.id))
             .collect();
+        self.askers.qwen = self.models.qwen(&self.programs, table, now.since_boot);
     }
 
     /// The last figures, with those who cause them now.
@@ -1987,6 +1990,7 @@ mod tests {
         );
     }
 
+    #[cfg(unix)]
     #[test]
     fn symlink_or_unreadable_place_is_not_listed() {
         use std::os::unix::fs::{PermissionsExt, symlink};
