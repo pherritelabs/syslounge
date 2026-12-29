@@ -109,7 +109,7 @@ export function storage(k, d, plan) {
     }
   });
 
-  const beads = k.meterMesh(beadMesh(k, 256));
+  const beads = k.meterMesh(beadMesh(k, 64));
   const stripe = new T.InstancedBufferAttribute(new Float32Array(beads.instanceMatrix.count), 1);
   beads.geometry.setAttribute("stripe", stripe);
   beads.material.onBeforeCompile = s => {
@@ -121,7 +121,7 @@ export function storage(k, d, plan) {
   const color = new T.Color();
   // The beads read the steady reading on every frame; their easing stays.
   k.frames.push((dt, t, calm, d) => {
-    let n = beads.count;
+    let n = 0;
     for (const lane of lanes) {
       const drive = d.drives[lane.i];
       const rate = drive ? drive[lane.key] : 0;

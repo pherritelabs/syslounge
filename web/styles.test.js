@@ -8,6 +8,7 @@ import { workshop } from "./room/workshop.js";
 import { network } from "./room/network.js";
 import { graphics } from "./room/graphics.js";
 import { battery } from "./room/battery.js";
+import { storage } from "./room/storage.js";
 import { door } from "./room/door.js";
 import { fadedAlphaAt } from "./room/studio.js";
 import { layout } from "./layout.js";
@@ -211,5 +212,72 @@ test("fadedAlphaAt covers room furniture, vanishes at outer edges, and feathers 
     const cur = fadedAlphaAt(x, 2.0);
     assert(cur <= prev, `expected monotonic falloff at x=${x}: ${cur} <= ${prev}`);
     prev = cur;
+  }
+});
+
+test("network fiber pulses survive style swaps and storage beads do not overflow", () => {
+  const hadDoc = Object.hasOwn(globalThis, "document");
+  const prevDoc = globalThis.document;
+  const hadMM = Object.hasOwn(globalThis, "matchMedia");
+  const prevMM = globalThis.matchMedia;
+  const noop = () => {};
+  const ctx = new Proxy({}, {
+    get: (_, prop) => prop === "createLinearGradient" || prop === "createRadialGradient"
+      ? () => ({ addColorStop: noop })
+      : prop === "measureText"
+        ? () => ({ width: 10 })
+        : noop
+  });
+  globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: () => ctx }) };
+  globalThis.matchMedia = () => ({ matches: false });
+  try {
+    const d = shaper().shape(snapshot(0, {}));
+    const plan = layout(d);
+    const scene = new T.Scene();
+    const k = kit(scene);
+    const net = network(k, d);
+    storage(k, d, plan);
+    net.setNet("patchbay");
+    net.setNet("glass");
+
+    k.updates.forEach((fn) => fn(d));
+    for (let f = 0; f < 40; f++) {
+      k.frames.forEach((fn) => fn(1 / 60, f / 60, false, d));
+    }
+
+    const beadMeshes = [];
+    scene.traverse((o) => {
+      if (o.isInstancedMesh && o.geometry?.type === "IcosahedronGeometry") beadMeshes.push(o);
+    });
+    assert.equal(beadMeshes.length, 2, "expected separate live bead meshes for network and storage");
+
+    const storageBeads = beadMeshes.find((m) => m.parent === scene);
+    const netBeads = beadMeshes.find((m) => m.parent !== scene);
+    assert(storageBeads, "expected storage bead mesh attached directly to scene");
+    assert(netBeads, "expected network bead mesh attached inside slot group");
+
+    const hasScaledBead = (m) => {
+      const mat = new T.Matrix4();
+      for (let i = 0; i < m.count; i++) {
+        m.getMatrixAt(i, mat);
+        const e = mat.elements;
+        if (Math.hypot(e[0], e[1], e[2]) > 0.05) return true;
+      }
+      return false;
+    };
+
+    assert.equal(netBeads.count, 96);
+    assert(hasScaledBead(netBeads), "expected at least one visible network fiber pulse bead");
+    assert.equal(storageBeads.count, d.drives.length * 8);
+    assert(hasScaledBead(storageBeads), "expected at least one visible storage drive bead");
+
+    k.setMeters(false);
+    assert.equal(storageBeads.visible, false);
+    assert.equal(netBeads.visible, true);
+  } finally {
+    if (hadDoc) globalThis.document = prevDoc;
+    else delete globalThis.document;
+    if (hadMM) globalThis.matchMedia = prevMM;
+    else delete globalThis.matchMedia;
   }
 });

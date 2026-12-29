@@ -1,8 +1,9 @@
 import * as T from "three";
 
-// One instanced mesh of light beads for every cable in the room, and the one
-// curve from a rate to how busy a cable is: the internet side and the storage
-// side share both, so neither keeps a second copy.
+// Instanced meshes of light beads for cables in the room, and the one curve
+// from a rate to how busy a cable is: the internet side and the storage side
+// share the helper while keeping independent meshes so style swaps and meter
+// visibility toggles stay isolated.
 export const beadRate = (rate) => {
   const r = Number.isFinite(rate) ? Math.max(0, rate) : 0;
   return Math.log10(1 + r) / 5;
@@ -10,17 +11,14 @@ export const beadRate = (rate) => {
 export const beadCount = (rate) => Math.min(4, Math.round(beadRate(rate) * 4));
 export const beadSpeed = (rate) => 0.05 + beadRate(rate) ** 3 * 0.5;
 
-const meshes = new WeakMap();
-// One mesh per room, however many sides ask for it: the network and the
-// storage beads share a single instanced mesh.
+// Each caller gets its own instanced mesh so swappable slots dispose only
+// their own beads and meter visibility hides storage beads independently.
 export function beadMesh(k, capacity) {
-  if (!meshes.has(k.scene)) {
-    const mesh = new T.InstancedMesh(new T.IcosahedronGeometry(0.065, 0), new T.MeshBasicMaterial(), capacity);
-    mesh.frustumCulled = false;
-    k.scene.add(mesh);
-    meshes.set(k.scene, mesh);
-  }
-  return meshes.get(k.scene);
+  const mesh = new T.InstancedMesh(new T.IcosahedronGeometry(0.065, 0), new T.MeshBasicMaterial(), capacity);
+  mesh.count = 0;
+  mesh.frustumCulled = false;
+  k.scene.add(mesh);
+  return mesh;
 }
 
 // One bead of one lane: its size glides to the strength of the traffic and its
