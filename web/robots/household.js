@@ -110,8 +110,11 @@ export function household({ bots, plan, walls, instant, create }) {
     b.goal = [...DOOR];
   }
 
-  // Nobody appears where another one is just passing.
-  const doorFree = (b) => bots.every((o) => o === b || hidden(o) || distance(o.pos, DOOR) >= NEAR);
+  // Nobody appears where another one is passing or already waiting to step out.
+  const doorFree = (b) => {
+    const rank = b ? bots.indexOf(b) : Infinity;
+    return bots.every((o, i) => o === b || (o.type === "door" && hidden(o)) || (hidden(o) && i > rank) || distance(o.pos, DOOR) >= NEAR);
+  };
 
   function step(dt, t, { calm = false, quiet = false } = {}) {
     if (calm) for (const b of bots) b.pos = b.goal.slice(0, 2);

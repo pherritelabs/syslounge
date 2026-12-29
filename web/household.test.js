@@ -337,3 +337,55 @@ test("an arriving robot clears the door rug promptly while others walk out", () 
     }
   }
 });
+
+test("a slow first frame never spawns overlapping robots in the doorway", () => {
+  const plan = layout(snapshot(0, { pc: "laptop" }));
+  const walls = plan.blocks.map((r) => grow(r, 0.74));
+  const bots = [];
+  const house = household({
+    bots, plan, walls, instant: false,
+    create(r) {
+      const b = { key: r.key, agent: r.agent, radius: 0.742, seed: seedOf(r.key), helper: false };
+      bots.push(b);
+      return b;
+    }
+  });
+  const list = ["claude", "codex", "grok", "antigravity"].map((key) => ({ key, agent: key, state: "resting" }));
+  house.update({ sessions: [], residents: list, arrived: list.map((r) => r.key) }, true);
+
+  const spawnedAt = new Map();
+  const clearedAt = new Map();
+  const check = (t) => {
+    const nearDoor = bots.filter((b) => b.type !== "door" && distance(b.pos, DOOR) < 1.484);
+    assert(nearDoor.length <= 1, `t=${t.toFixed(2)}: multiple bots merged at door: ${nearDoor.map((b) => b.key).join(", ")}`);
+    for (let i = 0; i < bots.length; i++) {
+      const a = bots[i];
+      if (!spawnedAt.has(a.key)) spawnedAt.set(a.key, t);
+      if (!clearedAt.has(a.key) && distance(a.pos, DOOR) > 2.5) clearedAt.set(a.key, t);
+      if (hidden(a)) continue;
+      for (let j = i + 1; j < bots.length; j++) {
+        const b = bots[j];
+        if (hidden(b)) continue;
+        assert(distance(a.pos, b.pos) >= 1.484 - 1e-6 || a.keep < 1 || b.keep < 1, `t=${t.toFixed(2)}: ${a.key} overlaps ${b.key}`);
+      }
+    }
+  };
+
+  // Cold WebGL frame 1 followed by a 0.85s shader-compile stall (dt clamped to 0.15 as in boot.js).
+  house.step(0.016, 0.016);
+  check(0.016);
+  let t = 0.866;
+  house.step(0.15, t);
+  check(t);
+  while (t < 15) {
+    t += 1 / 60;
+    house.step(1 / 60, t);
+    check(t);
+  }
+  assert.equal(bots.length, 4);
+  for (const b of bots) {
+    assert(there(b), `${b.key} did not reach seat: pos=${b.pos} goal=${b.goal}`);
+    const clear = clearedAt.get(b.key) - spawnedAt.get(b.key);
+    assert(clear <= 3, `${b.key} took ${clear.toFixed(2)}s to clear the door rug`);
+  }
+});

@@ -52,6 +52,7 @@ export function battery(k, d, plan) {
     chips.setColorAt(i, off);
   }
   k.scene.add(chips);
+  k.meterMesh(chips);
   chips.material.onBeforeCompile = shader => {
     shader.fragmentShader = shader.fragmentShader.replace("#include <opaque_fragment>", `
       outgoingLight *= 1. - .96 * smoothstep(.46,.54,fract((gl_FragCoord.x + gl_FragCoord.y)/4.5));

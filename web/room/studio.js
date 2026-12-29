@@ -3,7 +3,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { canvas, ink, steel } from "./kit.js";
 import { atmosphere } from "./atmosphere.js"; // atmosphere pass (reversible)
 
-export function studio({ scene, mesh, box }, renderer, plan) {
+export function studio({ scene, mesh, box, meterMesh }, renderer, plan) {
   const { blocks, contacts, wood: edge } = plan;
   const pm = new T.PMREMGenerator(renderer);
   scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
@@ -59,7 +59,7 @@ export function studio({ scene, mesh, box }, renderer, plan) {
   // Blur the contact itself. A canvas drop shadow also paints the source
   // rectangle, which would leave a hard edge around open shelves.
   g.restore();
-  for (const [x,z,w,d] of contacts) {
+  for (const [x,z,w,d] of contacts.filter(([, z]) => z !== 9.42)) {
     for (const [blur,alpha] of [[.11,.54],[.28,.32]]) {
       g.filter = "blur(" + Math.min(blur,d / 4) * 120 + "px)";
       g.fillStyle = "rgba(5,10,16," + alpha + ")";
@@ -69,6 +69,23 @@ export function studio({ scene, mesh, box }, renderer, plan) {
   g.filter = "none";
   mesh(new T.PlaneGeometry(26, 18.2), new T.MeshStandardMaterial({ map, roughness: 0.62 }), 0, 0, 1.6, -Math.PI / 2).layers
   .set(1);
+  // Front meter-board and drive contact shadows hide together with the meters.
+  const meterContacts = contacts.filter(([, z]) => z === 9.42);
+  if (meterContacts.length) {
+    const mc = canvas(1560, 180);
+    mc.g.scale(60, 60);
+    mc.g.translate(13, -7.7);
+    for (const [x,z,w,d] of meterContacts) {
+      for (const [blur,alpha] of [[.11,.54],[.28,.32]]) {
+        mc.g.filter = "blur(" + Math.min(blur,d / 4) * 60 + "px)";
+        mc.g.fillStyle = "rgba(5,10,16," + alpha + ")";
+        mc.g.fillRect(x - w * .47, z - d * .47, w * .94, d * .94);
+      }
+    }
+    const overlay = meterMesh(mesh(new T.PlaneGeometry(26, 3.0),
+      new T.MeshBasicMaterial({ map: mc.map, transparent: true, depthWrite: false }), 0, 0.008, 9.2, -Math.PI / 2));
+    overlay.layers.set(1);
+  }
   const shadow = canvas(1024, 720);
   shadow.g.filter = "blur(39px)";
   shadow.g.fillRect(116, 129, 790, 460);
