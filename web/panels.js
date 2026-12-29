@@ -1,3 +1,4 @@
+import { localProgram } from "./live.js";
 import { readings } from "./readings.js";
 import * as T from "three";
 import { gb, pct, rate, cpu, agent, name, tint, place, palette, size, doing } from "./feed.js";
@@ -40,7 +41,21 @@ function details(d, id, b) {
     row("Receiving", rate(u.received_per_s));
     row("Sending", rate(u.sent_per_s));
   };
+  if (!b && d.residents?.some(r => r.key === id && !r.s)) {
+    title(agent({ key: id }));
+    note("Off duty. Returns when a session starts or a seat opens up.");
+    return;
+  }
   if (b) {
+    if (b.local) {
+      title("Local models", "#be9cff");
+      note(b.local.busy ? "GPU active" : "Loaded in GPU memory");
+      for (const r of b.local.rows) {
+        sub(r.label);
+        row(r.card, pct(r.load) + " · " + gb(r.memory));
+      }
+      return;
+    }
     if (!b.s) {
       // A resident without a session: who it is and what it does now.
       title(agent({ key: b.key }), "#c9ccc8");
@@ -119,7 +134,7 @@ function details(d, id, b) {
     " W"].filter(Boolean).join(" · "));
     row("Card memory", gb(g.memory_used) + " of " + gb(g.memory_total));
     for (const u of g.users) {
-      row(owner(d, u), pct(u.load) + " · " + gb(u.memory_bytes), light(d, u).color);
+      row(localProgram(u) ? "Local · " + u.owner.program : owner(d, u), pct(u.load) + " · " + gb(u.memory_bytes), light(d, u).color);
       if (u.through) note("Through " + u.through);
       if (u.shared_with.length) note("Connected to " + u.shared_with.map((session) => name(d, { session })).join(" and ") + ". Load is unassigned.");
     }
@@ -232,7 +247,10 @@ export function list(d, select) {
   // The agents at rest are listed after the sessions.
   for (const r of d.residents ?? []) {
     if (r.s || r.guest) continue;
-    const rCells = [agent({ key: r.key }), r.state === "open" ? "open" : "resting", "—", "—", "—", "—", "—", "—"];
+    const rCells = r.local
+      ? [r.local.name, r.local.busy ? "GPU active" : "loaded", "—", "—", "Local", r.local.rows.map(v =>
+          v.card + " " + pct(v.load) + " · " + gb(v.memory)).join(", "), "—", "—"]
+      : [agent({ key: r.key }), r.state === "open" ? "open" : "resting", "—", "—", "—", "—", "—", "—"];
     if (hasServers) rCells.push("—");
     rCells.push("");
     row(r.key, true, ...rCells);
@@ -460,6 +478,7 @@ export function panels(k, rig, bots, refresh) {
     if (!section.hidden) list(d, selectRow);
     if (!id) return;
     const b = bots.find((o) => o.key === id);
+    if (id === "local" && !b?.local) return close();
     if (!b && !id.startsWith("app/") && id.includes(":")) return select(id.includes("/") ? id.split("/")[0] : null);
     details(d, id, b);
   });

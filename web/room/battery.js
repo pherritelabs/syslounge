@@ -28,8 +28,8 @@ export function battery(k, d, plan) {
   for (let j = 0; j < CELLS; j++) cells.setColorAt(j, off);
   k.scene.add(cells);
   // A tilted sign: percent, state and time left.
-  box(ink, cx, 1.95, z + 0.25, 1.5, 0.5, 0.07, 0.03, -0.5);
-  screen(cx, 1.974, z + 0.289, 1.4, 0.44, (g, d2, w, h, say) => {
+  k.meter(() => box(ink, cx, 1.95, z + 0.25, 1.5, 0.5, 0.07, 0.03, -0.5));
+  k.meterMesh(screen(cx, 1.974, z + 0.289, 1.4, 0.44, (g, d2, w, h, say) => {
     const b2 = d2.battery;
     if (!b2) return;
     const info = stateInfo(b2);
@@ -39,7 +39,7 @@ export function battery(k, d, plan) {
     text(g, info.word, w - 0.06, 0.13, 0.15, info.color, 0.6, "right");
     const sub = b2.state === "full" ? "charged" : b2.minutes_left != null ? say.min("mins", b2.minutes_left) + " left" : "—";
     text(g, sub, 0.07, 0.34, 0.14, "#9fb3c2", w - 0.9);
-  }, -0.5);
+  }, -0.5));
   // Up to three small striped marks: who probably uses the most.
   // Session power is always an estimate. Apply the pattern to every chip,
   // including neutral marks, independently of the owner's CPU confidence.

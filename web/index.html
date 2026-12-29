@@ -16,9 +16,43 @@
     <strong>SysLounge</strong>
     <span id="summary"></span>
     <button id="privacy">Hide names</button>
+    <button id="settings" aria-label="Room settings" title="Room settings" aria-haspopup="dialog" hidden>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 6h4m4 0h10M3 12h10m4 0h4M3 18h4m4 0h10"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="9" cy="18" r="2"/></svg>
+    </button>
     <button id="what" aria-pressed="false" aria-label="What is this?">?</button>
     <button id="list">List view</button>
   </header>
+  <dialog id="preferences" aria-labelledby="settings-title">
+    <form method="dialog">
+      <h2 id="settings-title">Room settings</h2>
+      <label for="mood">Mood</label>
+      <select id="mood">
+        <option value="evening">Evening</option>
+        <option value="day">Daylight</option>
+        <option value="night">Night</option>
+      </select>
+      <label class="switch">Meters over the room<input type="checkbox" role="switch" id="over" checked></label>
+      <p>The readings that float over the room: processor, memory, internet. The list view always has them.</p>
+      <label for="motion">Motion</label>
+      <select id="motion">
+        <option value="auto">As asked by the system</option>
+        <option value="full">Always full</option>
+        <option value="calm">Always calm</option>
+      </select>
+      <label class="switch">Extra robots<input type="checkbox" role="switch" id="extras" aria-describedby="extra-note" checked></label>
+      <p id="extra-note">When the sofa is full, off-duty robots can sit at the café tables. Turn this off and they’ll head out until needed.</p>
+      <label for="pastime">Lounge activities</label>
+      <select id="pastime">
+        <option value="mix">Coffee and books</option>
+        <option value="coffee">Coffee breaks</option>
+        <option value="book">Reading</option>
+        <option value="quiet">No props</option>
+        <option value="bare">Bare room — no décor</option>
+      </select>
+      <p id="pastime-note">In a bare room the café tables, shelves and whiteboard go, and the open floor stays. Applied the next time the room opens.</p>
+      <div><small id="saved">Saved in this browser</small><button>Done</button></div>
+    </form>
+  </dialog>
   <div id="meters" aria-label="Machine readings"></div>
   <main aria-label="Click a robot to follow it or hardware to inspect usage"></main>
   <aside hidden aria-label="Details"></aside>

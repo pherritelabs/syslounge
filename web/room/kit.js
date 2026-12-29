@@ -42,13 +42,15 @@ function sticky() {
 let capture = null;
 
 export function kit(scene) {
-  const piles = new Map(), updates = [], frames = [], picks = [], screens = [], anchors = [];
+  const piles = new Map(), meterPiles = new Map(), updates = [], frames = [], picks = [], screens = [], anchors = [];
+  let metering = false;
   const surface = new T.MeshStandardMaterial({ roughness: 0.44, metalness: 0.16, vertexColors: true });
   function solid(geo, c, x, y, z, rx = 0, ry = 0, rz = 0) {
     const id = geo.type + JSON.stringify(geo.parameters);
-    if (!piles.has(id)) piles.set(id, { geo, items: [] });
+    const book = metering ? meterPiles : piles;
+    if (!book.has(id)) book.set(id, { geo, items: [] });
     const matrix = new T.Matrix4().makeRotationFromEuler(new T.Euler(rx, ry, rz)).setPosition(x, y, z);
-    piles.get(id).items.push({ matrix, color: new T.Color(c) });
+    book.get(id).items.push({ matrix, color: new T.Color(c) });
   }
   function box(c, x, y, z, w, h, d, r = 0, ...rot) {
     solid(r ? new RoundedBoxGeometry(w, h, d, r > 0.1 ? 2 : 1, r) : new T.BoxGeometry(w, h, d), c, x, y, z, ...rot);
@@ -65,6 +67,8 @@ export function kit(scene) {
   }
   // A screen paints itself on the updates of its room, or — unless it is live
   // — at most ten times a second and only when its text differs.
+  const meters = [];
+  let metersOn = true;
   function screen(x, y, z, w, h, paint, rx = 0, live = false) {
     const { map, g } = canvas(Math.round(w * 128), Math.round(h * 128));
     const m = mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map, toneMapped: false }), x, y, z, rx);
@@ -81,6 +85,17 @@ export function kit(scene) {
       screens.push({ g, map, paint, w, h, last: null, say: sticky() });
     }
     return m;
+  }
+  // A machine reading over the room goes here, so the settings can take the
+  // readings off the wall in one move.
+  function meterMesh(m) {
+    m.visible = metersOn;
+    meters.push(m);
+    return m;
+  }
+  function setMeters(on) {
+    metersOn = on;
+    for (const m of meters) m.visible = on;
   }
   // A painted face the room repaints and diffs like a screen, for the faces
   // that share one canvas and one mesh to keep the draw calls down.
@@ -124,6 +139,13 @@ export function kit(scene) {
     anchors.push(m);
     return m;
   }
+  // The boards the machine readings hang on are piled apart, so the settings
+  // can take the whole panel down with its reading.
+  function meter(fn) {
+    metering = true;
+    fn();
+    metering = false;
+  }
   function finish() {
     const merged = [];
     for (const { geo, items } of piles.values()) {
@@ -148,8 +170,22 @@ export function kit(scene) {
     fixed.layers.set(1);
     scene.add(fixed);
     piles.clear();
+    // The meter boards always go in as instances, so their panels can be
+    // taken off without a rebuild.
+    for (const { geo, items } of meterPiles.values()) {
+      const m = new T.InstancedMesh(geo, new T.MeshStandardMaterial({ roughness: 0.44, metalness: 0.16 }), items.length);
+      items.forEach(({ matrix, color }, i) => {
+        m.setMatrixAt(i, matrix);
+        m.setColorAt(i, color);
+      });
+      m.layers.set(1);
+      m.visible = metersOn;
+      meters.push(m);
+      scene.add(m);
+    }
+    meterPiles.clear();
   }
-  return { scene, solid, box, tube, mesh, screen, painted, pick, anchor, updates, frames, picks, anchors, finish, paintScreens };
+  return { scene, solid, box, tube, mesh, screen, painted, pick, anchor, updates, frames, picks, anchors, finish, paintScreens, meterMesh, meter, setMeters };
 }
 
 // Digits in equal cells, so a shown number keeps its digits in place; the

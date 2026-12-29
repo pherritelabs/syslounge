@@ -2,7 +2,7 @@ import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { ink, black, steel, text } from "./kit.js";
 import { name, shortCard } from "../feed.js";
-import { ownerKey } from "../live.js";
+import { localProgram, ownerKey } from "../live.js";
 import { topKey } from "../readings.js";
 import { light, meter, intensity, attributable } from "../lights.js";
 import { heatGlow, haze } from "./heat.js";
@@ -19,6 +19,13 @@ function impeller() {
 
 export function graphics(k, d) {
 
+  // Side console within reach of the local model robot.
+  if (d.gpus.length) {
+    k.box(ink, 4.65, .68, 2.3, .3, 1.36, 1.54, .07);
+    k.box(steel, 4.55, 1.27, 2.3, .4, .12, 1.54, .04);
+    for (let i = 0; i < 8; i++)
+      k.box(i < 5 ? "#46dcbd" : "#bc9bff", 4.5, 1.35, 1.7+i*.17, .19, .055, .12, .015);
+  }
   const off = new T.Color("#354450");
   const edges = [], hazeAreas = [];
   const fan = impeller(), satin = new T.MeshStandardMaterial({ color: "#566f83", roughness: 0.39, metalness: 0.52 });
@@ -35,6 +42,8 @@ export function graphics(k, d) {
     box(ink, x, 0.28, z, 6.35, 0.54, 2.21, 0.14);
     box("#afbbb9", x, 0.91, z, 6.38, 2.2, 0.66, 0.19, angle);
     box(ink, x, 1.11, z + 0.2, 6.27, 2.04, 0.24, 0.13, angle);
+    // The three fans share one sampled ownership ring, but ease independently.
+    let bands, sampled = -Infinity;
     for (let n = 0; n < 3; n++) {
       const fx = x + (n - 1) * 1.98;
       tube(black, fx, 1.19, z + 0.29, 0.915, 0.11, Math.PI / 2 + angle);
@@ -47,37 +56,39 @@ export function graphics(k, d) {
       tube(ink, fx, 1.3, z + 0.4, 0.27, 0.19, Math.PI / 2 + angle);
       tube(steel, fx, 1.376, z + 0.476, 0.177, 0.028, Math.PI / 2 + angle);
       let speed = 0, goal = 0;
-      const target = Array.from({ length: 64 }, () => ({ owner: null, color: new T.Color(), level: 0, value: new T.Color() }));
+      const target = Array.from({ length: 64 }, () => new T.Color(0));
       const fanColor = new T.Color();
       // The fans read the steady reading on every frame; their easing stays.
       k.frames.push((dt, t, calm, d) => {
         const gpu = d.gpus[i];
         if (!gpu) return;
         goal = gpu.load;
-        const bands = meter(d, 64, 1, gpu.users.map((u) => [u, u.load / (goal || 1)]));
-        bands.forEach(({ color, stripe, owner }, j) => {
-          const band = target[j];
-          band.owner = owner;
-          band.color.set(color);
-          band.level = Math.min(1, goal * 1.6) * (stripe && j % 2 ? 0.14 : 1);
-        });
+        if (t - sampled >= 1 / 15) {
+          sampled = t;
+          bands = meter(d, 64, 1, gpu.users.map((u) => [u, u.load / (goal || 1)]));
+        }
         const a = 1 - Math.exp(-dt * (calm ? 0.9 : 3 + n));
         speed += (goal - speed) * a;
         // The vanes are swept and pitched to turn anticlockwise, pushing air into
         // the card. A turn of half a gap in one frame would look reversed.
         if (!calm) rotor.rotation.z += Math.min(0.34, dt * (0.2 + speed * 8));
-        for (const band of target) {
-          band.value.copy(off).lerp(band.color, band.level * intensity(k.selected, band.owner));
-        }
-        for (let j = 0; j < colors.count; j++) {
-          fanColor.fromBufferAttribute(colors, j).lerp(target[j % 65 % 64].value, a);
-          colors.setXYZ(j, fanColor.r, fanColor.g, fanColor.b);
+        // A torus repeats the same ring on each row, including its seam.
+        // Interpolate 64 colours once, then copy the row to the other eight.
+        bands.forEach(({ color, owner, stripe }, j) => {
+          const level = Math.min(1, goal * 1.6) * (stripe && j % 2 ? 0.14 : 1);
+          fanColor.set(color).lerp(off, 1 - level * intensity(k.selected, owner));
+          target[j].lerp(fanColor, a).toArray(colors.array, j * 3);
+        });
+        colors.array.copyWithin(64 * 3, 0, 3);
+        const row = 65 * 3;
+        for (let offset = row; offset < colors.array.length; offset += row) {
+          colors.array.copyWithin(offset, 0, row);
         }
         colors.needsUpdate = true;
       });
     }
-    box(black, x, 2.055, z - 0.46, 5.98, 0.53, 0.17, 0.08, -0.6);
-    k.screen(x, rise + 2.118, z - 0.361, 5.72, 0.42, (g, d2, w, h, say) => {
+    k.meter(() => box(black, x, 2.055, z - 0.46, 5.98, 0.53, 0.17, 0.08, -0.6));
+    k.meterMesh(k.screen(x, rise + 2.118, z - 0.361, 5.72, 0.42, (g, d2, w, h, say) => {
       const gpu = d2.gpus[i];
       if (!gpu) return;
       // The name on the sign keeps its place until another user is clearly
@@ -89,11 +100,11 @@ export function graphics(k, d) {
       g.fillRect(0, 0, w, h);
       text(g, shortCard(gpu.name), 0.05, 0.21, 0.34, "white", 1.55);
       if (gpu.temperature_c != null) text(g, say.deg("temp", gpu.temperature_c), w - 1.28, 0.21, 0.26, "#9fb3c2", 0.85, "right");
-      text(g, gpu.slowed ? "Slowed by heat" : u ? (u.confidence === "certain" ? "" : u.confidence + " ") + name(d2, u
+      text(g, gpu.slowed ? "Slowed by heat" : u ? (localProgram(u) ? "Local · " : u.confidence === "certain" ? "" : u.confidence + " ") + name(d2, u
         .owner) : "Idle", 2.6, 0.21, gpu.slowed ? 0.24 : 0.31, gpu.slowed ? "#ffb545" : light(d2, u).color, 1.7,
       "center");
       text(g, say.pct("load", gpu.load), w - 0.05, 0.21, 0.36, "white", 1.0, "right");
-    }, -0.6);
+    }, -0.6));
     edges.push({ x, y: 0.45 + rise, z: z + 0.9, w: 6.2, h: 0.1, rx: -0.81, temp: d2 => d2.gpus[i].temperature_c });
     hazeAreas.push({ x, z, y: 2.35 + rise, h: 1.2, w: 5, slowed: d2 => d2.gpus[i].slowed });
     const tx = 11.9;

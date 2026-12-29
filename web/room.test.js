@@ -169,7 +169,7 @@ test("the places to rest are free of furniture, reachable and apart, on every PC
     const plan = layout(snapshot(0, opts));
     const walls = plan.blocks.map((r) => grow(r, 0.74));
     const all = Object.values(plan.slots).flat();
-    for (const p of plan.slots.lounge) {
+    for (const p of plan.slots.rest) {
       assert(inside(p), "outside the room");
       assert(!walls.some((w) => crosses(p, p, w)), "inside furniture");
       assert(shortest(DOOR, p, walls), "cannot be reached");
@@ -178,19 +178,19 @@ test("the places to rest are free of furniture, reachable and apart, on every PC
   }
 });
 
-test("six at rest take the sofa and then the floor, and block no way", () => {
+test("three at rest take the sofa, and block no way", () => {
   for (const opts of [{}, { small: true }, { pc: "laptop" }]) {
     const plan = layout(snapshot(0, opts)), walls = plan.blocks.map((r) => grow(r, 0.74));
     const bots = [];
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 3; i++) {
       const b = { radius: 0.742, pos: [...DOOR], goal: [...DOOR] };
       bots.push(b);
       assign(b, "lounge", bots, plan, walls);
-      assert((i < 3 ? plan.slots.rest : plan.slots.lounge).includes(b.goal), "resident " + i);
+      assert(plan.slots.rest.includes(b.goal), "resident " + i);
     }
-    // With all six places on the floor taken, all work stays within reach.
-    const discs = plan.slots.lounge.map((p) => [p, 0.742]);
-    const goals = Object.entries(plan.slots).filter(([k]) => k !== "lounge").flatMap(([, v]) => v);
+    // With all sofa seats taken, all work stays within reach.
+    const discs = plan.slots.rest.map((p) => [p, 0.742]);
+    const goals = Object.entries(plan.slots).filter(([k]) => k !== "rest").flatMap(([, v]) => v);
     for (const g of goals) assert(shortest(DOOR, g, walls, discs.filter(([p]) => distance(p, g) >= 1.484)), "blocked: " + g);
   }
 });

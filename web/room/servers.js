@@ -83,7 +83,7 @@ export function servers(k,d,plan) {
   const strength = [];
   const face = consoleFace(k,board,(g,data,w,h) => {
     current = data;
-    cells = boardLayout(data.servers,w);
+    cells = boardLayout(data.servers ?? [], w);
     g.fillStyle = "#0e1924";
     g.fillRect(0,0,w,h);
     text(g,"Servers",.17,.265,.34,"#bbcddd");

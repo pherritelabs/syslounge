@@ -10,7 +10,15 @@ export function cameraRig(renderer, hasGraphics, storageX = -5.2) {
   const views = { Room: [0, 1, 1.5, 3.5, 26, 31], Processor: [-8, 1.95, -3.5, 2, 9, 12], Memory: [-0.52, 2.35, -4.4, 1.2, 8.4, 10.8], Graphics: [
   8.4, 1, 4, 2, 6, 10], Internet: [7, 1.85, -2.65, 2, 10, 16.8], Storage: [storageX, .96, 8.85, 1.35, 11.3, 15.4] };
   if (!hasGraphics) delete views.Graphics;
-  let view = "Room", follow, transition;
+  // The view the page was last left in returns at the next opening.
+  const storeKey = "syslounge.view";
+  let view = (() => {
+    try {
+      const v = localStorage.getItem(storeKey);
+      if (v && views[v]) return v;
+    } catch {}
+    return "Room";
+  })(), follow, transition;
   const small = () => camera.aspect < 0.8;
   function move(target, off, instant) {
     transition = { target, off, from: controls.target.clone(), start: camera.position.clone(), elapsed: 0 };
@@ -28,6 +36,7 @@ export function cameraRig(renderer, hasGraphics, storageX = -5.2) {
   }
   function go(v, instant = false) {
     view = v;
+    try { localStorage.setItem(storeKey, v); } catch {}
     follow = null;
     controls.enablePan = true;
     const [x, y, z, ...off] = views[v];
@@ -77,6 +86,18 @@ export function cameraRig(renderer, hasGraphics, storageX = -5.2) {
     } else return;
     controls.update();
   }
+  // After a while without a touch, the camera drifts slowly round the room,
+  // and stops the moment it is spoken to.
+  let drifting = false;
+  function drift(dt, idle) {
+    const on = idle >= 45_000 && !follow && !transition;
+    if (on !== drifting) {
+      drifting = on;
+      controls.autoRotate = on;
+      controls.autoRotateSpeed = .4;
+    }
+    if (on && !transition) controls.update(dt);
+  }
   controls.addEventListener("start", () => transition = null);
   for (const v in views) {
     const b = document.createElement("button");
@@ -91,7 +112,7 @@ export function cameraRig(renderer, hasGraphics, storageX = -5.2) {
     if (follow) track(follow, true);
     else go(view, true);
   }
-  const rig = { camera, controls, go, update, track, moving: () => !!transition, stop: () => {
+  const rig = { camera, controls, go, update, track, drift, moving: () => !!transition, stop: () => {
     follow = null;
     controls.enablePan = true;
   }, reset: () => go(view) };

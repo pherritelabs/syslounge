@@ -1,6 +1,7 @@
 import * as T from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { canvas, ink, steel } from "./kit.js";
+import { atmosphere } from "./atmosphere.js"; // atmosphere pass (reversible)
 
 export function studio({ scene, mesh, box }, renderer, plan) {
   const { blocks, contacts, wood: edge } = plan;
@@ -94,6 +95,7 @@ export function shadows(scene, renderer) {
       o.castShadow = o.receiveShadow = o.layers.isEnabled(1);
     }
   });
+  return atmosphere(scene, renderer); // atmosphere pass (reversible)
 }
 
 export function contact(k) {

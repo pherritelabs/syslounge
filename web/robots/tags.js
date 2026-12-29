@@ -54,7 +54,9 @@ const point = new T.Vector3();
 // without a session says who it is and that it rests or is open; on a phone
 // the second line is left out.
 export const tagWords = (b, narrow) => {
+  if (b.local) return [b.local.name, narrow ? "" : b.local.busy ? "Local · GPU active" : "Local · loaded"];
   const s = b.s;
+  if (!s && b.activity && !narrow && b.activity !== "quiet") return [agent({key:b.key}), b.activity === "book" ? "reading" : "coffee break"];
   const resting = !s && !b.helper;
   return [b.helper ? "Helper" : resting ? agent({ key: b.key }) : cap(s.project),
     narrow ? "" : b.helper ? "Helper"
@@ -173,7 +175,7 @@ export function createTags(layer, bots, onSelect, boards = []) {
       e.lift += (lifts[i] - e.lift) * ease;
       e.down += (downs[i] - e.down) * ease;
       // A resting robot's tag is quieter than the others.
-      const whole = b.s || b.helper ? 1 : covers(items[i], e.down - e.lift, rects) ? 0 : 0.78;
+      const whole = b.local || b.s || b.helper ? 1 : covers(items[i], e.down - e.lift, rects) ? 0 : 0.78;
       const opacity = String(followed ? (followed === key ? whole : 0.25) : whole);
       if (opacity !== e.lastOpacity) {
         e.lastOpacity = opacity;

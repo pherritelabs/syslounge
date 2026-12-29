@@ -52,10 +52,10 @@ function room({ instant = false, opts = {} } = {}) {
 }
 const there = (b) => distance(b.pos, b.goal) < 0.01;
 
-test("six walk in, and are at rest within about twelve seconds, three on the sofa", () => {
+test("only three idle robots walk in and all sit on the sofa", () => {
   const r = room();
   r.run(12);
-  assert.equal(r.bots.length, 6);
+  assert.equal(r.bots.length, 3);
   for (const b of r.bots) assert(there(b) && b.vis === 1, b.key + " is not there");
   assert.equal(r.bots.filter((b) => r.plan.slots.rest.includes(b.goal)).length, 3);
 });
@@ -75,7 +75,7 @@ test("six residents and eight guests in a row through the door, on every PC", ()
 test("after a reload, and with reduced motion, everybody is there at once", () => {
   const r = room({ instant: true });
   r.run(1, [work("claude:a")]);
-  assert.equal(r.bots.length, 6);
+  assert.equal(r.bots.length, 4);
   for (const b of r.bots) assert(there(b));
 });
 
@@ -88,15 +88,15 @@ test("a resident gets up from the sofa for a session that has finished", () => {
     const b = r.bots.find((o) => o.s === s);
     assert(there(b) && r.plan.slots.rest.includes(b.goal), s.key + " has no seat");
   }
-  for (const key of ["claude", "codex", "opencode"]) assert(there(r.get(key)) && r.plan.slots.lounge.includes(r.get(key).goal));
+  for (const key of ["claude", "codex", "opencode"]) assert.equal(r.get(key), undefined);
 });
 
-test("one whose agent is opened gets up, and sits down again afterwards", () => {
+test("opening an agent gives it priority for a seat", () => {
   const r = room({ instant: true });
   r.run(1);
   assert(r.plan.slots.rest.includes(r.get("claude").goal));
-  r.run(8, [], AGENTS, ["claude"]);
-  assert(r.plan.slots.lounge.includes(r.get("claude").goal));
+  r.run(12, [], AGENTS, ["grok"]);
+  assert(r.plan.slots.rest.includes(r.get("grok").goal));
   r.run(8);
   assert(r.plan.slots.rest.includes(r.get("claude").goal));
 });
@@ -106,7 +106,7 @@ test("an agent that goes and comes back is not left standing in the door", () =>
   r.run(1);
   r.run(4, [], AGENTS.slice(1));
   assert.equal(r.get("claude").type, "door");
-  r.run(12);
+  r.run(12, [work("claude:back")]);
   assert(there(r.get("claude")) && distance(r.get("claude").pos, DOOR) > 2);
   r.run(20, [], AGENTS.slice(1));
   assert.equal(r.get("claude"), undefined);
@@ -146,7 +146,7 @@ test("the small life: rare, one at a time, one walker at most, and nobody gets s
   r.watch = null;
   r.calm = true;
   r.run(30);
-  const places = [...r.plan.slots.rest, ...r.plan.slots.lounge];
+  const places = r.plan.slots.rest;
   for (const b of r.bots) assert(!b.life && places.includes(b.goal), b.key + " is stuck at " + b.goal);
 });
 
@@ -175,7 +175,7 @@ for (const [pace, rounds, limit] of [[60, 60, 0.03], [10, 200, 0.1]]) test("sess
   }
   r.run(40);
   if (process.env.SEED) console.log("close", pace, (100 * r.close / r.frames).toFixed(2) + "%");
-  assert.equal(r.bots.length, 6);
+  assert.equal(r.bots.length, 3);
   assert(r.close < r.frames * limit, "too close in " + r.close + " of " + r.frames + " frames");
 });
 
@@ -189,9 +189,9 @@ test("residents grow and shrink only in the doorway, including a group departure
     }
   };
   r.run(12);
-  assert.equal(arrived.size, 6);
+  assert.equal(arrived.size, 3);
   r.run(30, [], []);
-  assert.equal(departed.size, 6);
+  assert.equal(departed.size, 3);
   assert.equal(r.bots.length, 0);
 });
 
@@ -221,4 +221,119 @@ test("nobody at rest strolls about while others work, or without a way through",
   free.run(600);
   assert(walked > 0, "nobody ever strolls");
   assert(late < 6, "someone was on the way for " + late + " s");
+});
+
+test("a local model has a sofa seat, walks to the GPU and exits on handoff", () => {
+  const plan = layout(snapshot(0)), bots = [];
+  const house = household({ bots, plan, instant: true, walls: plan.blocks.map(r => grow(r, .74)),
+    create(r) {
+      const b = { key:r.key, radius:.742, seed:seedOf(r.key) };
+      bots.push(b);
+      return b;
+    } });
+  const agents = AGENTS.map(key => ({ key, state:"resting" }));
+  const update = busy => house.update({ sessions:[], residents: [...agents, {
+    key:"local", local:{busy}, state:busy ? "working" : "resting"
+  }] });
+  update(false);
+  const model = bots.find(b => b.key === "local");
+  assert.equal(bots.length, 3);
+  assert(plan.slots.rest.includes(model.goal));
+  update(true);
+  assert(plan.slots.gpu.includes(model.goal));
+  house.update({ sessions:[], residents:agents });
+  assert.equal(model.type, "door");
+});
+
+test("extra robots take café seats and leave through the door when switched off", () => {
+  const plan = layout(snapshot(0)), bots = [];
+  const house = household({ bots, plan, instant: true, walls: plan.blocks.map(r => grow(r,.74)),
+    create(r) {
+      const b = {key:r.key, radius:.742, seed:seedOf(r.key)};
+      bots.push(b);
+      return b;
+    } });
+  const d = {sessions:[], residents:AGENTS.map(key => ({key,state:"resting"}))};
+  house.update(d, true);
+  assert.equal(bots.length,6);
+  assert.equal(bots.filter(b=>b.type==="cafe").length,3);
+  house.update(d, false);
+  assert.equal(bots.filter(b=>b.type==="door").length,3);
+  assert.equal(bots.filter(b=>b.type==="lounge").length,3);
+});
+
+test("seven robots reach the lounge from the door without standing in the desk aisle", () => {
+  const plan = layout(snapshot(0)), bots = [];
+  const walls = plan.blocks.map(r=>grow(r,.74));
+  const house = household({bots, plan, walls, instant:false, create(r) {
+    const b={key:r.key, radius:.742, seed:seedOf(r.key)};
+    bots.push(b);
+    return b;
+  }});
+  const d = {sessions:[], residents:[...AGENTS,"local"].map(key=>({key,state:"resting"}))};
+  for(let i=0;i<60*24;i++) {
+    if(i%60===0) house.update(d,true);
+    house.step(1/60,i/60,{quiet:true});
+  }
+  assert.equal(bots.length,7);
+  for(const b of bots) {
+    assert(there(b),b.key+" "+b.pos+" to "+b.goal);
+    assert([...plan.slots.rest,...plan.slots.cafe].includes(b.goal));
+    assert(!walls.some(w=>crosses(b.goal,b.goal,w)));
+  }
+});
+
+test("the waiting rug stays free for agents awaiting a response with extras on or off", () => {
+  const plan = layout(snapshot(0));
+  for (const extras of [true,false]) {
+    const bots = [];
+    const house = household({bots, plan, instant:true, walls:plan.blocks.map(r=>grow(r,.74)), create(r) {
+      const b={key:r.key,radius:.742,seed:seedOf(r.key)};
+      bots.push(b);
+      return b;
+    }});
+    const session = work("codex:waiting","waiting","asked_user");
+    house.update({sessions:[session],residents:AGENTS.map(key=>({key,state:key==="codex"?"working":"resting",
+      s:key==="codex"?session.key:null}))},extras);
+    for (const b of bots) {
+      if (b.key==="codex") assert(plan.slots.waiting.includes(b.goal));
+      else if (!plan.slots.rest.includes(b.goal)) assert(distance(b.goal,[-8.11,4.8])>2.74);
+    }
+  }
+});
+
+test("an arriving robot clears the door rug promptly while others walk out", () => {
+  const plan = layout(snapshot(0, { pc: "laptop" }));
+  const walls = plan.blocks.map((r) => grow(r, 0.74));
+  for (const nOut of [1, 2, 3]) {
+    for (let delay = 0; delay <= 300; delay += 10) {
+      const bots = [];
+      const house = household({
+        bots, plan, walls, instant: true,
+        create(r) {
+          const b = { key: r.key, agent: r.agent, radius: 0.742, seed: seedOf(r.key), helper: false };
+          bots.push(b);
+          return b;
+        }
+      });
+      const outKeys = ["claude", "hermes", "grok"].slice(0, nOut);
+      house.update({ sessions: [], residents: outKeys.map((key) => ({ key, agent: key, state: "resting" })) }, true);
+      house.update({ sessions: [], residents: [] }, true);
+      let t = 0, spawnIn = null, leaveDoorIn = null;
+      for (let f = 0; f < 60 * 30; f++) {
+        t += 1 / 60;
+        if (f === delay) {
+          house.update({ sessions: [], residents: [{ key: "codex", agent: "codex", state: "resting" }], arrived: ["codex"] }, true);
+        }
+        house.step(1 / 60, t);
+        for (const b of [...bots]) if (b.done) bots.splice(bots.indexOf(b), 1);
+        const b2 = bots.find((b) => b.key === "codex");
+        if (b2 && spawnIn === null) spawnIn = t;
+        if (b2 && leaveDoorIn === null && distance(b2.pos, DOOR) > 2.5) leaveDoorIn = t;
+      }
+      assert(spawnIn !== null, `nOut=${nOut} delay=${delay}: codex never spawned`);
+      assert(leaveDoorIn !== null, `nOut=${nOut} delay=${delay}: codex never cleared door rug`);
+      assert(leaveDoorIn - spawnIn <= 3, `nOut=${nOut} delay=${delay}: stalled on rug for ${(leaveDoorIn - spawnIn).toFixed(2)}s`);
+    }
+  }
 });

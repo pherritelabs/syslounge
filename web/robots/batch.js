@@ -22,6 +22,18 @@ export function batch(model) {
   });
   const skeleton = new T.Skeleton(joints, joints.map(() => new T.Matrix4()));
   for (const { m, parts } of materials.values()) {
+    // The weights above are always (1,0,0,0). Fetch just the rigid joint
+    // instead of sampling three unused matrices from the bone texture.
+    m.onBeforeCompile = (shader) => {
+      shader.vertexShader = shader.vertexShader
+        .replace("#include <skinbase_vertex>", "mat4 joint = bindMatrixInverse * getBoneMatrix(skinIndex.x) * bindMatrix;")
+        .replace("#include <skinnormal_vertex>", `
+          objectNormal = mat3(joint) * objectNormal;
+          #ifdef USE_TANGENT
+            objectTangent = mat3(joint) * objectTangent;
+          #endif`)
+        .replace("#include <skinning_vertex>", "transformed = (joint * vec4(transformed, 1.)).xyz;");
+    };
     const obj = new T.SkinnedMesh(mergeGeometries(parts), m);
     obj.bind(skeleton, new T.Matrix4());
     obj.frustumCulled = false;

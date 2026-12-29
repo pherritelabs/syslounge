@@ -1,3 +1,4 @@
+import { pastime, showProps } from "./breaks.js";
 import { workingPose } from "./stations.js";
 import { distance } from "./paths.js";
 
@@ -63,18 +64,16 @@ export function bolts(load, t, seed) {
   return out;
 }
 
-// On the floor the body comes down by the length of the legs.
-const FLOOR = -0.42;
 
 // The eight strengths as shown: none at all for one at rest, and in between
 // while it takes a session or lets go of it.
 export const boltStrengths = (mix, load, t, seed) => bolts(load, t, seed).map((v) => v * mix);
 
-export function pose(b, dt, t, calm) {
+export function pose(b, dt, t, calm, mode = "mix") {
   const { model, part: p, type, speed, pos, goal, materials } = b;
   const walking = distance(pos, goal) > 1e-3;
-  // At rest it sits, on the sofa or the floor; one whose agent is open stands.
-  const posture = type === "rest" ? "sofa" : type === "lounge" ? b.state === "open" ? "stand" : goal[3] || "stand" : null;
+  // Idle robots sit on the sofa or explore the shelf.
+  const posture = type === "rest" ? "sofa" : type === "lounge" ? goal[3] || "stand" : null;
   const station = b.overflow || workingPose(type, goal, b.size, b.angle);
   const face = walking ? b.angle : station.yaw;
   const ease = calm || !b.posed ? 1 : 1 - Math.exp(-dt * 10);
@@ -95,7 +94,8 @@ export function pose(b, dt, t, calm) {
     sofa: [-0.48, -0.48, -1.48, 0.34, 0],
     report: [-1.15, -1.15, 0, -0.1, 0.18],
     thinking: [-0.55, -0.1, 0, -0.17 + 0.09 * Math.cos(t * 2), 0.08],
-    floor: [-0.62, -0.62, -1.5, 0.12, 0.12],
+    cafe: [-.45, -.45, -1.46, .17, 0],
+    gpu: [-1.29, -1.32, 0, .18, -.18],
     stand: [-0.1, -0.1, 0, 0.03, 0.04]
   }[kind] ?? [0, 0, 0, 0, 0.04];
   // The small life: a stretch, a wave or a book over the still pose.
@@ -104,6 +104,35 @@ export function pose(b, dt, t, calm) {
     if (b.life.kind === "wave") { r = -2.25; out = 0.5 + 0.3 * Math.sin(t * 6); }
     if (b.life.kind === "book") { l = r = -1.05; nod = 0.5; }
   }
+  // Small, independent movements: follow a neighbour, swing a foot, or
+  // lean forward to examine a book. Keep the still pose for reduced motion.
+  const phase = t + rand(b.seed, 731) * 17;
+  if (kind === "sofa" && !calm && !b.life) {
+    const lean = Math.max(0, Math.sin(phase * .72)) ** 4;
+    l -= .21 * lean;
+    r += .17 * Math.cos(phase * .85);
+    nod = .15 + .18 * lean;
+    leg += .15 * Math.sin(phase * 1.8);
+  }
+  const sitting = !walking && (kind === "sofa" || kind === "cafe");
+  const activity = sitting && !b.life && b.vis > .95 ? pastime(mode, b.seed, t) : null;
+  const sip = calm ? 0 : Math.max(0, Math.cos(phase * .9)) ** 4;
+  if (activity === "coffee") {
+    r = -1.22 - sip * 1.05;
+    nod = .15 - .32 * sip;
+    out = -.16;
+  } else if (activity === "book") {
+    l = r = -1.26;
+    nod = .42 + (calm ? 0 : .06 * Math.sin(phase * 1.5));
+    out = -.12;
+  } else if (kind === "gpu" && !calm) {
+    // Alternate hands on the side controls, then glance up at the card.
+    const beat = phase * (4 + 4 * b.load);
+    l += .33 * Math.sin(beat);
+    r += .29 * Math.sin(beat + 2.5);
+    nod = .17 + .22 * Math.sin(phase * 2);
+  }
+  b.activity = activity;
   function turn(o, v, axis = "x") {
     o.rotation[axis] += (v - o.rotation[axis]) * ease;
   }
@@ -112,16 +141,17 @@ export function pose(b, dt, t, calm) {
   turn(p.arm_l, out, "z");
   turn(p.arm_r, -out, "z");
   turn(p.leg_l, leg);
-  const sitting = !walking && (kind === "sofa" || kind === "floor");
   turn(p.leg_r, sitting ? leg : -leg);
   // A resting robot that is open looks around; the others nod a little.
   const look = b.life?.kind === "head" ? 0.5 * Math.sin(t * 1.1)
     : !walking && kind === "stand" ? 0.55 * Math.sin(t * 0.45)
+    : activity === "book" ? (calm ? 0 : .15 * Math.sin(phase * 2))
+    : kind === "sofa" && !calm ? .52 * Math.sin(phase * .61)
     : 0.18 * Math.sin(t * 1.6);
   turn(p.head, nod);
   turn(p.head, walking ? 0 : look, "y");
   const seated = sitting && kind === "sofa";
-  const lift = walking ? 0 : kind === "floor" ? FLOOR : station.lift;
+  const lift = walking ? 0 : station.lift;
   if (b.stool) {
     // On the sofa it sits without one.
     b.stool.visible = lift > 0.1 && !seated;
@@ -131,6 +161,7 @@ export function pose(b, dt, t, calm) {
   // Keep the deeper packs clear of the sofa cushion.
   const seatX = ["hermes", "antigravity", "grok"].includes(b.agent) ? -10.94 : -11.13;
   model.position.set(seated ? seatX : pos[0], lift + 0.046 * Math.abs(step), pos[1] + b.reach);
+  showProps(b, sitting, activity, sip, calm ? 0 : phase);
   b.shadow.position.set(pos[0], 0.036, model.position.z);
   b.shadow.visible = !seated;
   if (!calm) b.phase = (b.phase + dt * (4 + 22 * b.load)) % (2 * Math.PI);

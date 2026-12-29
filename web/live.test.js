@@ -420,3 +420,23 @@ test("a session that owns load but has no robot is quiet, not finished", () => {
   const live = sh.shape(reading({ sessions: [session("claude:1", { project: "Tidepool" })] }));
   assert.equal(name(live, { session: "claude:1" }), "Tidepool");
 });
+
+test("one local model robot spans cards without inventing a session or taking Hermes work", () => {
+  const sh = shaper();
+  const user = (program, load = 0) => ({owner: {program}, load, memory_bytes: 123, shared_with: []});
+  const show = (...users) => sh.shape(reading({ agents: [{agent:"hermes",is_open:true}],
+    gpus: users.map(u => ({name:"Card",users:[u]})) }));
+  const local = d => d.residents.filter(r => r.agent === "local");
+  const d = show(user("Qwen 4"),user("ollama"));
+  assert.equal(local(d).length,1);
+  assert.equal(local(d)[0].local.rows.length,2);
+  assert.equal(d.sessions.length,0);
+  assert.equal(d.gpus[0].users[0].owner.program,"Qwen 4");
+  const hermes = {owner:{session:"hermes:abc"},through:"Qwen 4",load:.5};
+  assert.equal(local(show(hermes)).length,0);
+  assert.equal(local(show({...user("basalt"),shared_with:["hermes:abc"]})).length,0);
+  assert.equal(local(show(hermes,user("llama-server",.6)))[0].local.load,.6);
+  assert.equal(local(show({...hermes,owner:{session:"codex:z"}})).length,1);
+  assert.equal(local(show(user("firefox"))).length,0);
+  assert.equal(local(show()).length,0);
+});

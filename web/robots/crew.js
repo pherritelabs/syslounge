@@ -4,6 +4,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { assign } from "./stations.js";
 import { household } from "./household.js";
 import { place, tint } from "../feed.js";
+import { breakProps } from "./breaks.js";
 import { batch } from "./batch.js";
 import { contact } from "../room/studio.js";
 import { distance, grow } from "./paths.js";
@@ -19,7 +20,7 @@ export async function crew(k, d, plan, { instant = false } = {}) {
   const models = {}, bots = [], blocks = plan.blocks.map((r) => grow(r, 0.74));
   await Promise.all(["claude", "codex", "opencode", "hermes", "antigravity", "grok"].map(async (key) => models[key] = (await new GLTFLoader().loadAsync("assets/robot-" + key + ".glb")).scene));
   const house = household({ bots, plan, walls: blocks, instant,
-    create: (r, s) => shell(r.key, r.agent, s && tint(newest, s.key)) });
+    create: (r, s) => shell(r.key, r.agent, r.local ? "#ae79ff" : s && tint(newest, s.key)) });
   let newest = d;
 
   function shell(key, agent, hue, size = 1) {
@@ -47,6 +48,7 @@ export async function crew(k, d, plan, { instant = false } = {}) {
     const b = { ...group, model, shadow, part, s: null, key, agent, helper: false, hit, size,
       radius: 0.742 * size, phase: 0, stride: 0, speed: 0, angle: 0, load: 0, seed: seedOf(key),
       state: "working", hue: new Color(hue ?? REST), mix: hue ? 1 : 0, vis: 1, type: null, pos: null, goal: null };
+    if (size === 1) b.props = breakProps(k.scene);
     bots.push(b);
     return b;
   }
@@ -62,7 +64,7 @@ export async function crew(k, d, plan, { instant = false } = {}) {
 
   k.updates.push((data) => {
     newest = data;
-    house.update(data);
+    house.update(data, k.preferences.extras, k.preferences.pastime);
     // Helpers stay as they were: they belong to a session and report back.
     const helperKeys = new Set();
     for (const s of data.sessions) for (const a of s.helpers) {
@@ -97,6 +99,7 @@ export async function crew(k, d, plan, { instant = false } = {}) {
         }
       }
       if (b.done) {
+        b.props?.remove();
         k.scene.remove(b.skin, b.shadow);
         k.picks.splice(k.picks.indexOf(b.hit), 1);
         bots.splice(bots.indexOf(b), 1);
@@ -116,7 +119,7 @@ export async function crew(k, d, plan, { instant = false } = {}) {
         continue;
       }
       // The paint, the lightning and the chest over 0.8 s, each way.
-      const way = (b.s && b.type !== "door" ? 1 : 0) - b.mix;
+      const way = ((b.s || b.local) && b.type !== "door" ? 1 : 0) - b.mix;
       b.mix += Math.sign(way) * Math.min(Math.abs(way), dt / 0.8);
       mixed.copy(REST).lerp(b.hue, b.mix);
       b.materials.get("paint").m.color.copy(mixed);
@@ -125,10 +128,10 @@ export async function crew(k, d, plan, { instant = false } = {}) {
       b.shadow.scale.setScalar(Math.max(1e-3, b.size * b.vis));
       // The bolts read the steady reading on every frame.
       const u = b.s ? d.usage.find((u2) => u2.owner.session === b.s.key) : null;
-      b.target = b.s ? sessionLoad(u?.cpu_threads || 0, d.gpus.flatMap((g) => g.users).reduce((v, u2) => v + (u2.owner.session ===
+      b.target = b.local ? sessionLoad(0, b.local.load) : b.s ? sessionLoad(u?.cpu_threads || 0, d.gpus.flatMap((g) => g.users).reduce((v, u2) => v + (u2.owner.session ===
       b.s.key ? u2.load : 0), 0)) : 0;
       b.load += ((k.rest ? 0 : b.target) - b.load) * (1 - Math.exp(-dt * (calm ? 1 : 4)));
-      pose(b, dt, calm ? 0 : t, calm);
+      pose(b, dt, calm ? 0 : t, calm, k.preferences.pastime);
       b.hit.position.copy(b.model.position);
       b.hit.position.y += 1.24 * b.size;
       b.hit.updateMatrixWorld();
@@ -141,7 +144,7 @@ export async function crew(k, d, plan, { instant = false } = {}) {
     b.vis < 1 - 1e-3 ||
     b.type === "door" ||
     (b.exit || 0) > 0 ||
-    Math.abs((b.s && b.type !== "door" ? 1 : 0) - b.mix) > 1e-3
+    Math.abs(((b.s || b.local) && b.type !== "door" ? 1 : 0) - b.mix) > 1e-3
   );
   return bots;
 }

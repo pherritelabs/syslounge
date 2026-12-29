@@ -1,16 +1,12 @@
 import { inside, distance, crosses, shortest } from "./paths.js";
 
-// One at rest takes the sofa first, one whose agent is open stands on the
-// floor. A session that has finished comes first on the sofa: if no seat is
-// free, a resident gets up for it.
 export function assign(bot, type, bots, plan, walls, pivot) {
   const guest = (o) => type === "rest" && o.type === "lounge";
   const free = (p, yields) => inside(p) && !walls.some((w) => crosses(p, p, w)) && bots.every((o) => o === bot ||
     yields && guest(o) || distance(p, o.goal) >= bot.radius + o.radius &&
     (bot.pos || distance(p, o.pos) >= bot.radius + o.radius));
   const open = (p) => free(p, false);
-  const built = type !== "lounge" ? plan.slots[type] || [] : bot.state === "open" ? plan.slots.lounge
-    : [...plan.slots.rest, ...plan.slots.lounge];
+  const built = type === "lounge" ? plan.slots.rest : plan.slots[type] || [];
   const choices = built.concat(plan.stands?.[type] || []);
   const near = pivot || choices[0];
   const seat = type === "rest" && !built.some(open) && built.find((p) => free(p, true));
@@ -48,6 +44,8 @@ export function workingPose(type, slot, size, heading) {
     case "files": return {yaw: Math.PI, z: helper ? 1.34 : 1.56, lift: 0};
     case "thinking":
       return {yaw: Math.atan2(Math.min(0.48, Math.max(-0.48, 1.32 - x)), 3.5 - z), z, lift: 0};
+    case "cafe": return {yaw: slot[2], z, lift: .25};
+    case "gpu": return {yaw: Math.PI / 2, z, lift: 0};
     case "waiting": return {yaw: 0.2, z, lift: 0.024};
     case "rest": return {yaw: Math.PI / 2, z, lift: 0.38};
     // Where one at rest looks, and whether it sits, come from its place.

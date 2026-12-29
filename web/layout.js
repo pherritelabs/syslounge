@@ -2,6 +2,7 @@ import { landing } from "./room/door.js";
 
 export function layout(d) {
   const cards = d.gpus.length;
+  const tables = [-4.35, 1.1];
   const slots = {
     // The island: two desks with their users' backs to the camera, two back
     // to back behind them whose users stand at z 0.8 facing the camera.
@@ -9,13 +10,13 @@ export function layout(d) {
     files: [[-9.61, 1.82], [-8.08, 1.82]],
     online: [[4.8, -0.32], [6.9, -0.32], [9, -0.32]],
     thinking: [[1.32, 4.7], [-0.25, 4.98], [2.89, 4.7]],
-    waiting: [[-8.11, 4.76], [-8.4, 6.37], [-8.4, 3.15]],
+    waiting: [[-8.11, 4.76], [-8.1, 6.37], [-8.1, 3.15]],
     // The sofa: sessions that have finished, and residents while it is free.
     // Each place to rest is [x, z, yaw, posture].
     rest: [4.87, 3.38, 6.36].map((z) => [-9.62, z, Math.PI / 2, "sofa"]),
-    // On the floor in front, facing the viewer: no way runs through here.
-    lounge: [[-6.4, 6.25, 0.1, "floor"], [-4.85, 6.42, -0.2, "floor"], [-3.3, 6.42, -0.35, "floor"],
-      [0.75, 6.3, -0.2, "floor"], [2.3, 6.25, -0.45, "floor"], [-1.75, 6.46, -0.1, "floor"]]
+    // Paired seats at the front edge. The red rug belongs to waiting agents.
+    cafe: tables.flatMap(x => [[x-1.09, 6.72, 1.12], [x+1.09, 6.72, -1.12]]),
+    gpu: [[3.78, 2.3]]
   };
   if (!cards) slots.command.push([6.45, 4.97], [9.1, 4.97]);
   // Floor rectangles are [left,right,back,front].
@@ -46,7 +47,7 @@ export function layout(d) {
     waiting: [[-7.7, 5.6], [-7.7, 4.0]],
     rest: [[-8.2, 2.6], [-8.2, 4.2]]
   };
-  return { slots, stands, blocks: [...blocks, ...landing, [-12.8,12.8,8,10.6]], front, contacts, wood: cards ? 4.3 : 13 };
+  return { slots, tables, stands, blocks: [...blocks, ...landing, [-12.8,12.8,8,10.6]], front, contacts, wood: cards ? 4.3 : 13 };
 }
 
 // Contact prints are [centre x, centre z, width, depth], independent of route obstacles.

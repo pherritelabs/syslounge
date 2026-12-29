@@ -93,3 +93,25 @@ main:after{content:"";pointer-events:none;position:fixed;inset:0;background:line
 body.overview{min-height:100dvh}
 td button{font:inherit;color:inherit;padding:0;text-align:left;text-decoration:underline;text-underline-offset:3px}
 #no-agents{position:fixed;left:50%;top:42%;transform:translate(-50%,-50%);background:#18222e;border:1px solid #384856;border-radius:16px;box-shadow:0 10px 44px #090d1480;padding:20px 26px;max-width:430px;font:600 17px/1.45 Barlow;color:#e8eef5;text-align:center;text-wrap:balance;z-index:3}
+#settings{padding:9px 10px}
+#settings svg{display:block}
+#preferences{color:#eef4fa;background:#182432;border:1px solid #405367;border-radius:18px;padding:26px;width:min(410px,92vw);box-shadow:0 22px 80px #050b16a8}
+#preferences::backdrop{background:#050c17a3}
+#preferences h2{margin-bottom:25px}
+#preferences label{font-size:17px;font-weight:600}
+#preferences .switch,#preferences form>div{display:flex;align-items:center;justify-content:space-between;gap:14px}
+#preferences .switch{cursor:pointer}
+#preferences p{font-size:15px;line-height:1.45;margin:8px 0 22px;color:#b7c7d7}
+#preferences input[type=checkbox]{appearance:none;margin:0;background:#526579;border-radius:24px;padding:4px;width:60px;cursor:pointer}
+#preferences input[type=checkbox]:before{content:"";display:block;width:26px;height:26px;background:white;border-radius:50%}
+#preferences input[type=checkbox]:checked{background:#36cdb5}
+#preferences input[type=checkbox]:checked:before{transform:translateX(28px);background:#10242c}
+#preferences select{display:block;width:100%;background:#101c29;color:inherit;font:inherit;padding:11px;border:1px solid #42586c;border-radius:9px;margin:9px 0 24px}
+#preferences small{color:#a9bdce}
+#preferences button{background:#e9f2f8;color:#162332;padding:9px 18px}
+@media(prefers-reduced-motion:no-preference){#preferences input[type=checkbox]:before{transition:transform .15s}}
+@media(max-width:480px){#settings,#what{width:32px;height:34px;padding:5px}header{gap:4px}header button{padding:7px 5px}}
+@media(max-width:395px){header picture{display:none}header strong{font-size:16px}}
+body.mood-day{background:radial-gradient(ellipse at 50% 44%,#7d92a8,#46596e 59%,#2b3743 95%)}
+body.mood-night{background:radial-gradient(ellipse at 50% 44%,#2c3949,#131a24 59%,#07090e 95%)}
+#meters[hidden]{display:none!important}

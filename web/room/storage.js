@@ -93,9 +93,11 @@ export function storage(k, d, plan) {
     // A metal drive leaning on two feet, with its connector at the front edge.
     for (const side of [-1, 1]) box(ink, cx + side * (uw / 2 - .42), .56, 8.85, .3, 1, .45, .09);
     box(v.kind === "ssd" ? "#9fb0bc" : "#6d7f8e", cx, .93, 9.42, uw, 2.22, v.kind === "ssd" ? .2 : .34, .13, TILT);
-    box(gold, ...onFace(cx, 0, -1.09, -.1), Math.min(1.5, uw * .4), .07, .1, .02, TILT);
-    for (const u of [-1, 1]) for (const up of [-1, 1]) box(steel, ...onFace(cx, u * (uw / 2 - .07), up * 1.03, .02), .07, .07, .03, .02, TILT);
-    const face = k.screen(...onFace(cx, 0, 0, .02), w, H, (g, data, width, h, say) => paintDrive(g, data.drives[i], width, h, say, i), TILT);
+    k.meter(() => {
+      box(gold, ...onFace(cx, 0, -1.09, -.1), Math.min(1.5, uw * .4), .07, .1, .02, TILT);
+      for (const u of [-1, 1]) for (const up of [-1, 1]) box(steel, ...onFace(cx, u * (uw / 2 - .07), up * 1.03, .02), .07, .07, .03, .02, TILT);
+    });
+    const face = k.meterMesh(k.screen(...onFace(cx, 0, 0, .02), w, H, (g, data, width, h, say) => paintDrive(g, data.drives[i], width, h, say, i), TILT));
     face.userData.id = "drive" + i;
     pick("drive" + i, cx, 1, 9.3, uw, 1.7, 1.9);
     const run = channel(w);

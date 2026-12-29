@@ -42,9 +42,11 @@ export function network(k, d) {
       text(g, p2.connections, w - 0.08, 0.21, 0.29, "#abc1ce", 0.4, "right");
       g.globalAlpha = 1;
     };
-    const face = screen(x, 1.87, -4.15, 2.04, 0.46, (g, d2, w, h) => paintSign(g, d2, w, h, panels[i].fade));
-    for (let j = 0; j < 7; j++) box(ink, x, 2.28, -5.9 + j * 0.2, 1.78, 0.025, 0.081, 0.012);
-    box(black, x, 0.167, -2.77, 1.72, 0.065, 2.84, 0.02);
+    const face = k.meterMesh(screen(x, 1.87, -4.15, 2.04, 0.46, (g, d2, w, h) => paintSign(g, d2, w, h, panels[i].fade)));
+    k.meter(() => {
+      for (let j = 0; j < 7; j++) box(ink, x, 2.28, -5.9 + j * 0.2, 1.78, 0.025, 0.081, 0.012);
+      box(black, x, 0.167, -2.77, 1.72, 0.065, 2.84, 0.02);
+    });
     for (let j = 0; j < CABLES; j++) {
       const px = x + (j % 6 - 2.5) * 0.31, py = 1.31 - Math.floor(j / 6) * 0.62;
       box(black, px, py, -4.14, 0.24, 0.28, 0.12, 0.04);

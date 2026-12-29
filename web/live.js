@@ -12,11 +12,28 @@ export const ownerKey = (owner) => owner.session ?? "program:" + owner.program;
 const WAIT_MS = 5000;
 const WINDOW = 10;
 
+// A local model is a GPU workload, never an extra agent session.
+const engines = new Set(["Qwen 4", "llama-server", "ollama", "basalt"]);
+export const localProgram = u => u?.confidence === "unknown" && engines.has(u.owner.program);
+const hermes = key => key?.startsWith("hermes:");
+function localModel(cards) {
+  const rows = [];
+  for (const card of cards) for (const u of card.users ?? []) {
+    const label = u.through || u.owner.program;
+    if (!engines.has(label) || hermes(u.owner.session) || u.shared_with?.some(hermes)) continue;
+    rows.push({ card: card.name, label, load: u.load, memory: u.memory_bytes });
+  }
+  if (!rows.length) return null;
+  const labels = new Set(rows.map(r => r.label));
+  const name = labels.size === 1 ? rows[0].label : "Local models";
+  return { rows, name, load: rows.reduce((sum, r) => sum + r.load, 0) };
+}
+
 export function shaper() {
   const colors = new Map(), samples = new Map(), waiting = new Map();
   const places = [null, null, null, null];
   const res = residents();
-  let filled = false;
+  let filled = false, hadLocal = false, busyUntil = -Infinity;
 
   function shape(d) {
     const shown = new Set(d.sessions.map((s) => s.key));
@@ -33,6 +50,19 @@ export function shaper() {
     }
     const sessions = d.sessions.map((s) => ({ ...s, n: colors.get(s.key) + 1 }));
     const people = res.reconcile({ agents: d.agents ?? null, sessions: d.sessions, at_ms: d.at_ms });
+    const local = localModel(d.gpus.slice(0, 2));
+    if (local) {
+      if (local.load >= .01) busyUntil = d.at_ms + 5000;
+      local.busy = d.at_ms < busyUntil;
+      people.bots.push({ key: "local", agent: "local", local, s: null, guest: false,
+        state: local.busy ? "working" : "resting" });
+      if (!hadLocal) people.arrived.push("local");
+      people.empty = false;
+    } else if (hadLocal) {
+      people.left.push("local");
+      busyUntil = -Infinity;
+    }
+    hadLocal = !!local;
     return {
       version: d.version, at_ms: d.at_ms, machine: d.machine, memory_used: d.memory_used,
       threads: d.threads, usage: d.usage,

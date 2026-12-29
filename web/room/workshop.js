@@ -12,23 +12,36 @@ function plant({ box, tube, solid }, x, y, z, r) {
   }
 }
 
-export function workshop(k, plan) {
+export function workshop(k, plan, bare = false) {
   const { slots } = plan;
   const { box, tube, screen, solid, mesh, scene } = k;
-  // Low archive shelf keeps the front row of processor lights visible.
-  const shelf = 0.35;
-  box("#734026", -9.78, 0.55, shelf - 0.38, 4.26, 1, 0.36, 0.09);
-  for (const y of [0.115, 1.01]) box(oak, -9.78, y, shelf, 4.28, 0.14, 1.19, 0.046);
-  for (const dx of [-2.04, 0, 2.04]) box(oak, -9.78 + dx, 0.55, shelf, 0.134, 0.83, 1.11, 0.044);
-  for (let i = 0; i < 16; i++) {
-    const h = 0.56 + i * 5 % 4 * 0.046, x = -11.61 + i * 0.231 + Math.floor(i / 8) * 0.195;
-    box([petrol, shell, gold, "#ae472e", "#4a5960", shell][i % 6], x, 0.19 + h / 2, shelf + 0.16, 0.216, h, 0.69, 0.024);
-    box(i % 2 ? oak : shell, x, 0.33, shelf + 0.508, 0.158, 0.046, 0.009);
+  // Keep the café tables against the front cabinetry, away from the rug.
+  if (!bare) for (const x of plan.tables) {
+    tube(ink, x, .075, 7.43, .39, .15);
+    tube(steel, x, .51, 7.43, .08, .9);
+    tube(oak, x, .97, 7.43, .57, .12);
+    tube(gold, x, 1.04, 7.43, .16, .035);
+    plant(k, x, 1.06, 7.43, .34);
   }
-  plant(k, -11.42, 1.08, shelf + 0.03, 0.72);
-  for (let j = 0; j < 3; j++) box([petrol, gold, shell][j], -8.57, 1.14 + j * 0.123, shelf + 0.02, 0.97, 0.119, 0.62, 0.022, 0, j * 0.11);
-  tube("#ae442a", -8.11, 0, 4.8, 1.99, 0.045);
-  for (const radius of [1.7, 1.78]) solid(new T.TorusGeometry(radius, 0.017, 6, 96), gold, -8.11, 0.025, 4.8, Math.PI / 2);
+  // The archive shelf keeps the front row of processor lights in view; a bare
+  // room leaves the open floor.
+  if (!bare) {
+    const shelf = 0.35;
+    box("#734026", -9.78, 0.55, shelf - 0.38, 4.26, 1, 0.36, 0.09);
+    for (const y of [0.115, 1.01]) box(oak, -9.78, y, shelf, 4.28, 0.14, 1.19, 0.046);
+    for (const dx of [-2.04, 0, 2.04]) box(oak, -9.78 + dx, 0.55, shelf, 0.134, 0.83, 1.11, 0.044);
+    for (let i = 0; i < 16; i++) {
+      const h = 0.56 + i * 5 % 4 * 0.046, x = -11.61 + i * 0.231 + Math.floor(i / 8) * 0.195;
+      box([petrol, shell, gold, "#ae472e", "#4a5960", shell][i % 6], x, 0.19 + h / 2, shelf + 0.16, 0.216, h, 0.69, 0.024);
+      box(i % 2 ? oak : shell, x, 0.33, shelf + 0.508, 0.158, 0.046, 0.009);
+    }
+    plant(k, -11.42, 1.08, shelf + 0.03, 0.72);
+    for (let j = 0; j < 3; j++) box([petrol, gold, shell][j], -8.57, 1.14 + j * 0.123, shelf + 0.02, 0.97, 0.119, 0.62, 0.022, 0, j * 0.11);
+  }
+  if (!bare) {
+    tube("#ae442a", -8.11, 0, 4.8, 1.99, 0.045);
+    for (const radius of [1.7, 1.78]) solid(new T.TorusGeometry(radius, 0.017, 6, 96), gold, -8.11, 0.025, 4.8, Math.PI / 2);
+  }
   box("#174249", -11.57, 0.32, 4.85, 1.96, 0.54, 4.9, 0.2);
   box(petrol, -12.25, 0.88, 4.85, 0.58, 1.45, 4.78, 0.22);
   for (const z of [2.58, 7.1]) box(petrol, -11.52, 0.69, z, 2, 1.12, 0.44, 0.18);
@@ -123,8 +136,9 @@ export function workshop(k, plan) {
     });
     lampMesh.instanceColor.needsUpdate = true;
   });
-  box(oak, 1.32, 1.81, 3.39, 3.1, 2.04, 0.21, 0.095);
-  screen(1.32, 1.81, 3.505, 2.93, 1.86, (g, d, w, h) => {
+  if (!bare) {
+    box(oak, 1.32, 1.81, 3.39, 3.1, 2.04, 0.21, 0.095);
+    screen(1.32, 1.81, 3.505, 2.93, 1.86, (g, d, w, h) => {
     g.fillStyle = "#f0e7d2";
     g.fillRect(0, 0, w, h);
     g.scale(0.873, 1);
@@ -145,9 +159,10 @@ export function workshop(k, plan) {
       g.fillRect(x - 0.24, y + 0.018, 0.28, 0.039);
     }
   });
-  for (const dx of [-1.22, 1.22]) {
-    box(ink, 1.32 + dx, 0.53, 3.39, 0.11, 1.06, 0.16);
-    box(steel, 1.32 + dx, 0.07, 3.39, 0.18, 0.14, 0.88, 0.053);
+    for (const dx of [-1.22, 1.22]) {
+      box(ink, 1.32 + dx, 0.53, 3.39, 0.11, 1.06, 0.16);
+      box(steel, 1.32 + dx, 0.07, 3.39, 0.18, 0.14, 0.88, 0.053);
+    }
   }
   // The places a label can point at; a click over them stays as it was.
   const { anchor } = k;

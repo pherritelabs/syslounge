@@ -9,7 +9,7 @@ export const shortCard = (name) => name.replace(/^(NVIDIA |AMD |Intel )?(GeForce
 export const rate = (n) => n >= 1e9 ? (n / 1e9).toFixed(1) + " GB/s" : n >= 1000000 ? (n / 1000000).toFixed(1) +
 " MB/s" : n >= 1000 ? Math.round(n / 1000) + " KB/s" : Math.round(n) + " B/s";
 export const cpu = (d) => d.threads.length ? d.threads.reduce((v, r) => v + r.load, 0) / d.threads.length : 0;
-const AGENTS = { claude: "Claude", codex: "Codex", opencode: "OpenCode", hermes: "Hermes", grok: "Grok",
+const AGENTS = { local: "Local models", claude: "Claude", codex: "Codex", opencode: "OpenCode", hermes: "Hermes", grok: "Grok",
   antigravity: "Antigravity" };
 // An agent without a name of its own is called by the first part of its key.
 export const agent = (s) => {

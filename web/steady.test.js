@@ -1,5 +1,5 @@
 import { test } from "node:test";
-import { evenly } from "./pace.js";
+import { frameClock } from "./pace.js";
 import { arc } from "./robots/poses.js";
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
@@ -550,10 +550,9 @@ test("an idle arc reaches the glass, and every arc grows from nothing", () => {
 });
 
 
-test("frames are skipped evenly on any screen", () => {
-  const every = (hz) => evenly(1000 / hz);
-  assert.deepEqual([30, 60, 75, 90, 120, 144, 165, 240].map(every), [1, 1, 1, 1, 2, 2, 2, 4]);
-  assert.equal(evenly(0), 1);
+test("a slow screen draws once per refresh without queuing frames", () => {
+  const due = frameClock();
+  for (let i = 0; i < 120; i++) assert(due(i * 1000 / 30, true));
 });
 
 test("a tag that ends up over a wall board is known, and one beside it is not", () => {

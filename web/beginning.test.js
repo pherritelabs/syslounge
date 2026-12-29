@@ -19,7 +19,7 @@ test("the walk in is 0.7 s apart and over within about ten seconds", () => {
     if (spawned < 6 && t >= spawned * GAP) {
       const b = { radius: 0.742, pos: [...DOOR], goal: [...DOOR] };
       bots.push(b);
-      assign(b, "lounge", bots, plan, walls);
+      assign(b, spawned < 3 ? "lounge" : "command", bots, plan, walls);
       at.set(b, null);
       spawned++;
     }

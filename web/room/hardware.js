@@ -37,12 +37,17 @@ function lights(k, geo, points, read) {
   });
   k.scene.add(m);
   const c = new T.Color(), goal = new T.Color(), tinted = new T.Color();
-  // The lights read the steady reading on every frame; their own easing
-  // stays, for changes of colour.
+  // Recompute ownership bands at 15 Hz. The LEDs still ease every frame.
+  let bands, sampled = -Infinity;
+  const rates = points.map((_, i) => 3 + i * 1.71 % 4);
   k.frames.push((dt, t, calm, d) => {
-    read(d).forEach(({ color, level, owner, stripe: s }, i) => {
+    if (t - sampled >= 1 / 15) {
+      bands = read(d);
+      sampled = t;
+    }
+    bands.forEach(({ color, level, owner, stripe: s }, i) => {
       goal.copy(off).lerp(tinted.set(color), level * intensity(k.selected, owner));
-      const a = 1 - Math.exp(-dt * (calm ? 1 : 3 + i * 1.71 % 4));
+      const a = 1 - Math.exp(-dt * (calm ? 1 : rates[i]));
       m.getColorAt(i, c);
       m.setColorAt(i, c.lerp(goal, a));
       glow.setColorAt(i, c.sub(off));
@@ -56,9 +61,11 @@ function lights(k, geo, points, read) {
 // make, and a thin plane keeps its picks and owner clicks as they were.
 function instrument(k, id, x, w, title, faces) {
   const y = 3.48, z = -6.92;
-  k.box(steel, x, y, z, w, 2.26, 0.32, 0.14, -0.31);
-  k.box(black, x, y + 0.04, z + 0.12, w - 0.06, 2.18, 0.22, 0.1, -0.31);
-  for (const dx of [-1, 1]) k.box(ink, x + w * 0.36 * dx, 1.3, z, 0.25, 2.6, 0.35, 0.07);
+  k.meter(() => {
+    k.box(steel, x, y, z, w, 2.26, 0.32, 0.14, -0.31);
+    k.box(black, x, y + 0.04, z + 0.12, w - 0.06, 2.18, 0.22, 0.1, -0.31);
+    for (const dx of [-1, 1]) k.box(ink, x + w * 0.36 * dx, 1.3, z, 0.25, 2.6, 0.35, 0.07);
+  });
   let shown = [];
   const paint = (g, d, width, h, say, now) => {
     const {total, rows} = readings(d, id, say, now);
@@ -122,7 +129,7 @@ export function hardware(k, d) {
     return geo;
   });
   const atlas = canvas(Math.round(bw * 128), Math.round(1.98 * 128));
-  k.mesh(mergeGeometries(geos), new T.MeshBasicMaterial({ map: atlas.map, toneMapped: false }), 0, 0, 0);
+  k.meterMesh(k.mesh(mergeGeometries(geos), new T.MeshBasicMaterial({ map: atlas.map, toneMapped: false }), 0, 0, 0));
   k.painted(atlas.g, atlas.map, bw, 1.98, (g, d, width, h, say, now) => {
     let x = 0;
     for (const f of faces) {
