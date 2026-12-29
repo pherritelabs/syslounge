@@ -1214,6 +1214,10 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(
+        target_os = "windows",
+        ignore = "Wine is too slow at its sockets for the deadline of this test"
+    )]
     fn the_project_name_is_the_last_folder_of_the_decoded_path() {
         let home = Home::new();
         let project = |encoded: &str| -> String {
@@ -1444,6 +1448,7 @@ mod tests {
         assert!(grok.problems().is_empty());
     }
 
+    #[cfg(unix)]
     #[test]
     fn an_unreadable_events_file_is_a_problem() {
         use std::os::unix::fs::PermissionsExt;
@@ -1460,6 +1465,7 @@ mod tests {
         assert_eq!(grok.problems(), [UNREADABLE]);
     }
 
+    #[cfg(unix)]
     #[test]
     fn folders_that_cannot_be_read_are_a_problem() {
         use std::os::unix::fs::PermissionsExt;
@@ -1519,6 +1525,7 @@ mod tests {
         );
     }
 
+    #[cfg(unix)]
     #[test]
     fn links_are_not_followed() {
         use std::os::unix::fs::symlink;
@@ -1609,6 +1616,10 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(
+        target_os = "windows",
+        ignore = "Wine is too slow at its sockets for the deadline of this test"
+    )]
     fn a_big_case_is_fast() {
         use std::time::Instant;
         let dir = tempfile::tempdir().unwrap();

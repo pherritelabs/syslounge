@@ -1,4 +1,5 @@
 //! Tests for `syslounge autostart on|off|status`.
+#![cfg(target_os = "linux")]
 //!
 //! Uses temporary folders for `XDG_CONFIG_HOME` and `HOME`, and places a trap
 //! `systemctl` in `PATH` to prove `systemctl` is never executed.

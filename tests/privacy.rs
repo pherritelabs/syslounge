@@ -1,4 +1,5 @@
 //! Checks that nothing private gets into what the program prints.
+#![cfg(target_os = "linux")]
 
 use std::fs;
 use std::io::{BufRead, BufReader, Read};

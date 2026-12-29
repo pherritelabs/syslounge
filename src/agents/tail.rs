@@ -6,6 +6,7 @@
 use std::fs::{self, File, Metadata};
 use std::hash::{DefaultHasher, Hasher};
 use std::io::{self, Read};
+#[cfg(unix)]
 use std::os::unix::fs::{FileExt, MetadataExt};
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
@@ -30,6 +31,35 @@ struct Stamp {
 }
 
 impl Stamp {
+    /// Windows says neither device nor inode from plain metadata, so on it a
+    /// stamp needs the opened file too.
+    #[cfg(windows)]
+    fn of(handle: &File, file: &Metadata) -> Self {
+        use std::os::windows::io::AsRawHandle;
+        use windows_sys::Win32::Storage::FileSystem::{
+            BY_HANDLE_FILE_INFORMATION, GetFileInformationByHandle,
+        };
+        let mut info = BY_HANDLE_FILE_INFORMATION::default();
+        let identity =
+            if unsafe { GetFileInformationByHandle(handle.as_raw_handle() as _, &mut info) } != 0 {
+                (
+                    info.dwVolumeSerialNumber as u64,
+                    ((info.nFileIndexHigh as u64) << 32) | info.nFileIndexLow as u64,
+                )
+            } else {
+                // A file system without numbers, such as a network drive: no check
+                // by identity, but by time and length.
+                (0, 0)
+            };
+        Stamp {
+            device: identity.0,
+            inode: identity.1,
+            len: file.len(),
+            modified: file.modified().ok(),
+        }
+    }
+
+    #[cfg(unix)]
     fn of(file: &Metadata) -> Self {
         Stamp {
             device: file.dev(),
@@ -44,6 +74,69 @@ impl Stamp {
     }
 }
 
+/// The stamp of the file at `path`, seen from the paths alone.
+#[cfg(unix)]
+fn current_stamp(path: &Path) -> io::Result<Stamp> {
+    Ok(Stamp::of(&fs::symlink_metadata(path)?))
+}
+
+/// On Windows the identity of a file is read once, opened: that is what the
+/// next readings are measured against.
+#[cfg(windows)]
+fn current_stamp(path: &Path) -> io::Result<Stamp> {
+    let (file, opened) = open_plain(path)?;
+    Ok(Stamp::of(&file, &opened))
+}
+
+/// The stamp of a file that is already open.
+#[cfg(unix)]
+fn stamp_of(_file: &File, opened: &Metadata) -> Stamp {
+    Stamp::of(opened)
+}
+
+#[cfg(windows)]
+fn stamp_of(file: &File, opened: &Metadata) -> Stamp {
+    Stamp::of(file, opened)
+}
+
+/// Reads some bytes at an exact place in a file, without moving its cursor.
+/// Nothing read means the file ended there.
+#[cfg(unix)]
+fn read_some_at(file: &File, buffer: &mut [u8], offset: u64) -> io::Result<usize> {
+    file.read_at(buffer, offset)
+}
+
+#[cfg(windows)]
+fn read_some_at(file: &File, buffer: &mut [u8], offset: u64) -> io::Result<usize> {
+    use std::os::windows::fs::FileExt;
+    file.seek_read(buffer, offset)
+}
+
+/// Reads full bytes at an exact place, or fails if the file ends first.
+#[cfg(unix)]
+fn read_all_at(file: &File, buffer: &mut [u8], offset: u64) -> io::Result<()> {
+    file.read_exact_at(buffer, offset)
+}
+
+#[cfg(windows)]
+fn read_all_at(file: &File, buffer: &mut [u8], offset: u64) -> io::Result<()> {
+    let mut at = offset;
+    let mut left = buffer;
+    while !left.is_empty() {
+        let read = read_some_at(file, left, at)?;
+        if read == 0 {
+            return Err(io::Error::new(
+                io::ErrorKind::UnexpectedEof,
+                "the file ended",
+            ));
+        }
+        at += read as u64;
+        let (_, rest) = left.split_at_mut(read);
+        left = rest;
+    }
+    Ok(())
+}
+
 /// Opens a file for reading, unless it is a link or not a plain file.
 pub(super) fn open_plain(path: &Path) -> io::Result<(File, Metadata)> {
     let refused = || io::Error::new(io::ErrorKind::InvalidInput, "not a plain file");
@@ -54,9 +147,15 @@ pub(super) fn open_plain(path: &Path) -> io::Result<(File, Metadata)> {
     let file = File::open(path)?;
     let opened = file.metadata()?;
     // It may have become a link in between.
+    #[cfg(unix)]
     if !Stamp::of(&opened).is_same_file(&Stamp::of(&expected)) {
         return Err(refused());
     }
+    // On Windows, whether it is a link was refused above, and a change in
+    // between is caught by the next reading, whose stamp of the path then no
+    // longer holds what this reading read.
+    #[cfg(windows)]
+    let _ = (&file, &opened, &expected);
     Ok((file, opened))
 }
 
@@ -118,7 +217,7 @@ impl LogTail {
 
     /// The whole lines written since the last call, without their line ends.
     pub fn new_lines(&mut self) -> io::Result<Vec<Vec<u8>>> {
-        let current = Stamp::of(&fs::symlink_metadata(&self.path)?);
+        let current = current_stamp(&self.path)?;
         if self.stamp == Some(current) {
             return Ok(Vec::new());
         }
@@ -132,7 +231,7 @@ impl LogTail {
 
     fn read(&mut self) -> io::Result<Vec<Vec<u8>>> {
         let (file, opened) = open_plain(&self.path)?;
-        let stamp = Stamp::of(&opened);
+        let stamp = stamp_of(&file, &opened);
         if !self.continues(&file, &stamp)? {
             self.restart(stamp.len);
         }
@@ -140,7 +239,7 @@ impl LogTail {
         let mut chunk = vec![0; 64 * 1024];
         while self.offset < stamp.len {
             let wanted = chunk.len().min((stamp.len - self.offset) as usize);
-            match file.read_at(&mut chunk[..wanted], self.offset) {
+            match read_some_at(&file, &mut chunk[..wanted], self.offset) {
                 Ok(0) => break,
                 Ok(read) => {
                     self.offset += read as u64;
@@ -212,7 +311,7 @@ impl LogTail {
 fn mark(file: &File, offset: u64) -> io::Result<u64> {
     let len = offset.min(MARK_BYTES);
     let mut bytes = vec![0; len as usize];
-    match file.read_exact_at(&mut bytes, offset - len) {
+    match read_all_at(file, &mut bytes, offset - len) {
         Ok(()) => {}
         // Cut off meanwhile. The next reading starts over.
         Err(error) if error.kind() == io::ErrorKind::UnexpectedEof => return Ok(0),
@@ -368,6 +467,7 @@ mod tests {
         assert_eq!(tail.restarts(), 2);
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_link_is_not_followed() {
         let (dir, path) = log("secret\n");

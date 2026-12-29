@@ -48,6 +48,7 @@ pub(crate) enum Owner {
     /// Looked for, but no program that can be seen has it.
     Hidden,
     /// Not looked for yet, so it may still turn out to be a visible program.
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     Unknown,
 }
 

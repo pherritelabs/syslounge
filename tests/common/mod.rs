@@ -2,6 +2,7 @@
 #![allow(dead_code)] // No test file needs all of it.
 
 use std::ffi::OsStr;
+#[cfg(unix)]
 use std::fs;
 use std::process::Command;
 
@@ -29,6 +30,7 @@ pub struct Counted {
 }
 
 /// `pid` is a number or `self`.
+#[cfg(unix)]
 pub fn counted(pid: &str) -> Counted {
     let stat = fs::read_to_string(format!("/proc/{pid}/stat")).unwrap();
     let after_name = stat.rsplit_once(") ").unwrap().1;

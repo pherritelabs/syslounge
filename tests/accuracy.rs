@@ -1,4 +1,5 @@
 //! Compares the processor time credited to sessions with what Linux counted.
+#![cfg(target_os = "linux")]
 //!
 //! Each test runs made-up sessions as its own children, and takes a reading a
 //! second meanwhile. The truth is the kernel's total for children that ended.

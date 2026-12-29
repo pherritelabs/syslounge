@@ -18,4 +18,4 @@ pub use heat::HeatReader;
 pub use machine::{MachineReader, parse_cpu_list};
 pub use process::{TableReader, parse_stat, private_memory, read_table, read_tasks};
 pub use sockets::SocketReader;
-pub use tags::{TagReader, extract_tags};
+pub use tags::TagReader;

@@ -665,6 +665,10 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(
+        target_os = "windows",
+        ignore = "Wine is too slow at its sockets for the deadline of this test"
+    )]
     fn a_client_that_is_too_slow_lets_go() {
         let (mut client, mut server) = pair();
         // One byte every 200 ms, each read quick, yet the whole head must not

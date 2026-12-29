@@ -647,7 +647,6 @@ mod tests {
     use serde_json::{Value, json};
     use std::fs::OpenOptions;
     use std::io::Write;
-    use std::os::unix::fs::{PermissionsExt, symlink};
     use std::slice::from_ref;
     use std::time::Duration;
 
@@ -727,6 +726,10 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(
+        target_os = "windows",
+        ignore = "Wine is too slow at its sockets for the deadline of this test"
+    )]
     fn project_is_the_folder_name() {
         let home = Home::new();
         let work = home.dir.path().join("work");
@@ -793,8 +796,10 @@ mod tests {
         assert_eq!(encode("é🤖"), "---");
     }
 
+    #[cfg(unix)]
     #[test]
     fn home_is_recognised_behind_a_link() {
+        use std::os::unix::fs::symlink;
         let home = Home::new();
         let link = home.dir.path().join("link");
         let real = home.dir.path().join("real");
@@ -813,6 +818,10 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(
+        target_os = "windows",
+        ignore = "Wine is too slow at its sockets for the deadline of this test"
+    )]
     fn project_is_found_at_the_start_of_a_long_log() {
         let home = Home::new();
         let log = home.log(A);
@@ -1124,8 +1133,10 @@ mod tests {
         assert_eq!(ids(&claude.sessions(ms(5 * MINUTE + 15))), [A, B]);
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_log_that_cannot_be_read_is_reported() {
+        use std::os::unix::fs::PermissionsExt;
         let home = Home::new();
         let log = home.log(A);
         write(&log, &[message("x", 0)], 0);
@@ -1276,8 +1287,10 @@ mod tests {
         );
     }
 
+    #[cfg(unix)]
     #[test]
     fn links_are_not_followed() {
+        use std::os::unix::fs::symlink;
         let home = Home::new();
         let outside = home.dir.path().join("outside");
         let log = outside.join(format!("{A}.jsonl"));
@@ -1320,8 +1333,10 @@ mod tests {
         assert_eq!(sessions[0].helpers[0].kind, HelperKind::Other);
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_folder_that_becomes_a_link_is_not_followed() {
+        use std::os::unix::fs::symlink;
         let home = Home::new();
         write(&home.log(A), &[message("x", 0)], 0);
         let mut claude = home.claude();

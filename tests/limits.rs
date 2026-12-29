@@ -1,4 +1,5 @@
 //! Checks that the program costs next to nothing.
+#![cfg(target_os = "linux")]
 
 use std::fs;
 use std::io::{BufRead, BufReader, Read};

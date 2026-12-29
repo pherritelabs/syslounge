@@ -4,12 +4,18 @@
 //! (falling back to `$HOME/.config`). Never runs `systemctl` itself, and
 //! never modifies a unit file that does not carry its first-line mark.
 
+#[cfg(target_os = "linux")]
 use std::env;
+#[cfg(target_os = "linux")]
 use std::fs;
-use std::io::{ErrorKind, Write};
+#[cfg(target_os = "linux")]
+use std::io::ErrorKind;
+use std::io::Write;
+#[cfg(target_os = "linux")]
 use std::path::{Path, PathBuf};
 
 /// First line of every unit file written by SysLounge.
+#[cfg(target_os = "linux")]
 const MARK: &str = "# Managed by syslounge";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -19,6 +25,7 @@ pub enum Action {
     Status,
 }
 
+#[cfg(target_os = "linux")]
 enum UnitState {
     Absent,
     Managed,
@@ -26,14 +33,27 @@ enum UnitState {
 }
 
 pub fn run(action: Action, out: &mut impl Write) -> Result<(), String> {
-    let path = unit_path()?;
-    match action {
-        Action::On => enable(&path, out),
-        Action::Off => disable(&path, out),
-        Action::Status => status(&path, out),
+    // Windows has no systemd. A version that puts a link into the start-up
+    // folder can follow.
+    #[cfg(target_os = "windows")]
+    {
+        let _ = writeln!(out, "There is no autostart on Windows yet.");
+        let _ = out.flush();
+        let _ = action;
+        Ok(())
+    }
+    #[cfg(target_os = "linux")]
+    {
+        let path = unit_path()?;
+        match action {
+            Action::On => enable(&path, out),
+            Action::Off => disable(&path, out),
+            Action::Status => status(&path, out),
+        }
     }
 }
 
+#[cfg(target_os = "linux")]
 fn enable(path: &Path, out: &mut impl Write) -> Result<(), String> {
     if matches!(inspect(path)?, UnitState::Foreign) {
         return Err(format!(
@@ -57,6 +77,7 @@ fn enable(path: &Path, out: &mut impl Write) -> Result<(), String> {
     Ok(())
 }
 
+#[cfg(target_os = "linux")]
 fn disable(path: &Path, out: &mut impl Write) -> Result<(), String> {
     match inspect(path)? {
         UnitState::Absent => {
@@ -85,6 +106,7 @@ fn disable(path: &Path, out: &mut impl Write) -> Result<(), String> {
     }
 }
 
+#[cfg(target_os = "linux")]
 fn status(path: &Path, out: &mut impl Write) -> Result<(), String> {
     match inspect(path)? {
         UnitState::Absent => {
@@ -109,6 +131,7 @@ fn status(path: &Path, out: &mut impl Write) -> Result<(), String> {
     Ok(())
 }
 
+#[cfg(target_os = "linux")]
 fn unit_path() -> Result<PathBuf, String> {
     let config_dir = match env::var_os("XDG_CONFIG_HOME") {
         Some(dir) if !dir.is_empty() => PathBuf::from(dir),
@@ -123,6 +146,7 @@ fn unit_path() -> Result<PathBuf, String> {
         .join("syslounge.service"))
 }
 
+#[cfg(target_os = "linux")]
 fn inspect(path: &Path) -> Result<UnitState, String> {
     let meta = match fs::symlink_metadata(path) {
         Ok(meta) => meta,
@@ -147,6 +171,7 @@ fn inspect(path: &Path) -> Result<UnitState, String> {
 /// `ProtectHome`, `ProtectSystem`, `PrivateTmp` and their like put the program in
 /// a user namespace of its own. Linux then refuses it the environment of all
 /// other programs, and without an error no load is matched to a session.
+#[cfg(target_os = "linux")]
 fn render_unit(exe: &Path) -> Result<String, String> {
     let exe_str = exe
         .to_str()
@@ -176,6 +201,7 @@ fn render_unit(exe: &Path) -> Result<String, String> {
 }
 
 /// Quotes an argument for a systemd `ExecStart=` line.
+#[cfg(target_os = "linux")]
 fn quote_systemd_arg(arg: &str) -> String {
     let mut out = String::with_capacity(arg.len() + 2);
     out.push('"');
@@ -192,6 +218,8 @@ fn quote_systemd_arg(arg: &str) -> String {
 }
 
 #[cfg(test)]
+// The tests of the unit file are of systemd, which only Linux has.
+#[cfg(target_os = "linux")]
 mod tests {
     use super::*;
 
@@ -217,6 +245,7 @@ mod tests {
         // `tests/autostart.rs` says which protections may never be there.
     }
 
+    #[cfg(unix)]
     #[test]
     fn symlink_unit_is_treated_as_foreign() {
         let dir = tempfile::tempdir().unwrap();

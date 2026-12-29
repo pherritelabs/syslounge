@@ -410,6 +410,7 @@ fn the_folder_without_a_page() {
 
 /// Creates a fake `xdg-open` script that records its argument count and arguments
 /// to a file, one per line, so tests can verify how the browser is launched.
+#[cfg(unix)]
 fn fake_xdg_open() -> (tempfile::TempDir, std::path::PathBuf) {
     use std::os::unix::fs::PermissionsExt;
 
@@ -428,6 +429,7 @@ fn fake_xdg_open() -> (tempfile::TempDir, std::path::PathBuf) {
     (bin, log)
 }
 
+#[cfg(unix)]
 fn wait_for_file(path: &std::path::Path) -> String {
     let start = Instant::now();
     while start.elapsed() < Duration::from_secs(3) {
@@ -467,6 +469,7 @@ fn hello_endpoint_answers_version_and_follows_host_rules() {
     assert!(text.starts_with("HTTP/1.1 403"), "{text}");
 }
 
+#[cfg(unix)]
 #[test]
 fn default_command_opens_browser_with_only_address_and_respects_no_open_and_headless() {
     let home = tempfile::tempdir().unwrap();

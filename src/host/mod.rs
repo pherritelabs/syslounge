@@ -1,4 +1,5 @@
-//! Readings of the machine. Platform code lives only under `linux/`.
+//! Readings of the machine. Platform code lives only under `linux/` or
+//! `windows/`.
 
 use std::collections::HashMap;
 
@@ -46,9 +47,13 @@ pub struct MachineReading {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Tag {
     pub agent: AgentKind,
-    /// A full UUID in lower case.
+    /// A full UUID in lower case, or an ID of one of the other forms.
     pub session: String,
 }
+
+/// The bookkeeping of reading tags, which both systems share.
+mod tags_core;
+pub use tags_core::extract_tags;
 
 mod connections;
 pub use connections::{Conn, Links, SocketReading, is_private};
@@ -58,6 +63,15 @@ mod linux;
 #[cfg(target_os = "linux")]
 pub use linux::{
     BatteryReader, DriveReader, HeatReader, MachineReader, SocketReader, TableReader, TagReader,
-    extract_tags, nvidia_driver_is_ready, parse_cpu_list, parse_stat, private_memory, read_table,
-    read_tasks, runs_as_root, since_boot, ticks_per_second,
+    nvidia_driver_is_ready, parse_cpu_list, parse_stat, private_memory, read_table, read_tasks,
+    runs_as_root, since_boot, ticks_per_second,
+};
+
+#[cfg(target_os = "windows")]
+mod windows;
+#[cfg(target_os = "windows")]
+pub use windows::{
+    BatteryReader, DriveReader, HeatReader, MachineReader, SocketReader, TableReader, TagReader,
+    nvidia_driver_is_ready, private_memory, read_table, read_tasks, runs_as_root, since_boot,
+    ticks_per_second,
 };

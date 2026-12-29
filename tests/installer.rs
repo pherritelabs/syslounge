@@ -1,4 +1,5 @@
 //! Tests for `install.sh`.
+#![cfg(target_os = "linux")]
 //!
 //! Uses temporary folders and `SYSLOUNGE_FROM`, never touching the real
 //! home folder or the network.

@@ -28,6 +28,19 @@ use crate::model::{
     ProgramTraffic, Session, SessionKey, Snapshot, Usage,
 };
 pub use crate::model::{Source, State};
+
+/// The number of the program that the system itself runs first, which stands
+/// in every whole table of programs. Linux counts its init from 1.
+#[cfg(target_os = "linux")]
+pub(crate) fn first_program_pid() -> i32 {
+    1
+}
+
+/// Windows gives no table row to pid 1; its System program is 4.
+#[cfg(target_os = "windows")]
+pub(crate) fn first_program_pid() -> i32 {
+    4
+}
 use crate::places::Places;
 
 /// A session that is silent for longer is shown only while something of it runs.
@@ -377,7 +390,9 @@ impl Collector {
         let sessions = self.places.fill(sessions);
         let agents = self.presence.update(now, table);
 
-        self.others_are_hidden = !table.contains_key(&1);
+        // The program that the system itself runs stands in every whole table.
+        // A table without it was read only in part, so others may be hidden.
+        self.others_are_hidden = !table.contains_key(&first_program_pid());
         self.last = Snapshot {
             version: FEED_VERSION,
             at_ms: now.epoch_ms,
@@ -1047,6 +1062,24 @@ mod tests {
 
     impl Tagged {
         fn run(session: &str, program: &str, arguments: &[&str]) -> Self {
+            // Windows has neither of the two programs of a test; its twins
+            // answer the same way: one that just lives, one that works.
+            #[cfg(target_os = "windows")]
+            let (program, arguments, waited_for) = match (program, arguments) {
+                ("sleep", _) => (
+                    "cmd.exe".to_string(),
+                    vec!["/C", "ping", "-n", "30", "127.0.0.1"],
+                    "cmd.exe".to_string(),
+                ),
+                ("sh", _) => (
+                    "powershell.exe".to_string(),
+                    vec!["-NoProfile", "-Command", "while (1) { 1 }"],
+                    "powershell.exe".to_string(),
+                ),
+                _ => (program.to_string(), arguments.to_vec(), program.to_string()),
+            };
+            #[cfg(target_os = "linux")]
+            let waited_for = program;
             let child = Command::new(program)
                 .args(arguments)
                 .env_clear()
@@ -1055,7 +1088,7 @@ mod tests {
                 .unwrap();
             let tagged = Self(child);
             // Until it starts, it shows this program's environment.
-            while read_table()[&tagged.pid()].name != program {
+            while read_table()[&tagged.pid()].name != waited_for {
                 thread::sleep(Duration::from_millis(5));
             }
             tagged
@@ -1843,8 +1876,9 @@ mod tests {
         };
         collector.is_root = false;
         let table = || {
+            let first = first_program_pid();
             let mut table = table(&[(A, "node", 1, 0)]);
-            table.insert(1, read_table()[&1].clone());
+            table.insert(first, read_table()[&first].clone());
             table
         };
         // None of these programs can be asked.

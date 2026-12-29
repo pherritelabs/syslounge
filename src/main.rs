@@ -181,8 +181,41 @@ fn main() -> ExitCode {
 fn new_collector(more_homes: Vec<PathBuf>) -> Collector {
     Collector::new(Config {
         more_homes,
-        ..Config::default()
+        ..config()
     })
+}
+
+/// The places in this home folder, as the system tells where it is.
+#[cfg(target_os = "linux")]
+fn config() -> Config {
+    Config::default()
+}
+
+/// The places in this home folder on Windows.
+///
+/// Claude Code and Codex keep their folders in the same spots of the home as
+/// they do on Linux. The other agents keep theirs in the local folder of
+/// programs, and where that is not so, `syslounge doctor` says so.
+#[cfg(target_os = "windows")]
+fn config() -> Config {
+    use std::path::Path;
+
+    let home = env::var_os("USERPROFILE")
+        .map(PathBuf::from)
+        .unwrap_or_default();
+    let local = env::var_os("LOCALAPPDATA")
+        .map(PathBuf::from)
+        .unwrap_or_default();
+    let relative = |folder: &Path, path: &str| folder.join(path.replace('/', "\\"));
+    Config {
+        claude_projects: relative(&home, ".claude/projects"),
+        codex_sessions: relative(&home, ".codex/sessions"),
+        opencode_database: relative(&local, "opencode/opencode.db"),
+        hermes_database: relative(&home, ".hermes/state.db"),
+        grok_sessions: relative(&home, ".grok/sessions"),
+        antigravity: relative(&home, ".gemini/antigravity"),
+        more_homes: Vec::new(),
+    }
 }
 
 fn finish_io(done: io::Result<()>) -> ExitCode {
@@ -397,18 +430,36 @@ fn is_hello_response(response: &[u8]) -> bool {
     !version.is_empty() && version.bytes().all(|b| b.is_ascii_graphic())
 }
 
+#[cfg(target_os = "linux")]
 fn has_graphical_session() -> bool {
     env::var_os("DISPLAY").is_some_and(|v| !v.is_empty())
         || env::var_os("WAYLAND_DISPLAY").is_some_and(|v| !v.is_empty())
 }
 
-/// Starts `xdg-open` with the address as its only argument, never through a
-/// shell. Does nothing when there is no graphical session.
+/// Starts the browser of the user's choice, never through a shell. Does
+/// nothing when there is no graphical session.
+#[cfg(target_os = "linux")]
 fn open_browser(url: &str) {
     if !has_graphical_session() {
         return;
     }
     let started = ProcessCommand::new("xdg-open")
+        .arg(url)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn();
+    // Somebody has to wait for it, or it stays in the list of programs.
+    if let Ok(mut child) = started {
+        let _ = thread::Builder::new().spawn(move || child.wait());
+    }
+}
+
+/// Windows has no graphical-session variable to ask; the explorer starts the
+/// browser of the user's choice.
+#[cfg(target_os = "windows")]
+fn open_browser(url: &str) {
+    let started = ProcessCommand::new("explorer")
         .arg(url)
         .stdin(Stdio::null())
         .stdout(Stdio::null())

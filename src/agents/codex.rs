@@ -2369,6 +2369,7 @@ mod tests {
         assert!(codex.problems().is_empty());
     }
 
+    #[cfg(unix)]
     #[test]
     fn an_unreadable_file_is_a_problem() {
         use std::os::unix::fs::PermissionsExt;
@@ -2385,6 +2386,7 @@ mod tests {
         assert_eq!(codex.problems(), [UNREADABLE]);
     }
 
+    #[cfg(unix)]
     #[test]
     fn folders_that_cannot_be_read_are_a_problem() {
         use std::os::unix::fs::PermissionsExt;
@@ -2419,6 +2421,7 @@ mod tests {
         fs::set_permissions(home.sessions(), fs::Permissions::from_mode(0o755)).unwrap();
     }
 
+    #[cfg(unix)]
     #[test]
     fn links_are_not_followed() {
         use std::os::unix::fs::symlink;
@@ -2449,6 +2452,7 @@ mod tests {
         assert!(codex.problems().is_empty());
     }
 
+    #[cfg(unix)]
     #[test]
     fn other_folders_and_names_are_skipped() {
         use std::os::unix::fs::symlink;
@@ -2639,6 +2643,10 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(
+        target_os = "windows",
+        ignore = "Wine is too slow at its sockets for the deadline of this test"
+    )]
     fn a_big_case_is_fast() {
         use std::time::{Duration, Instant};
         let dir = tempfile::tempdir().unwrap();
