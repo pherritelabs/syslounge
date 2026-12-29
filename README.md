@@ -8,7 +8,7 @@ SysLounge is a system monitor for Linux and Windows in the shape of a live 3D ro
 
 ## Early version
 
-This is `0.1.0`, an early release. So far it has been tried on two computers with Pop!_OS: a desktop PC with two NVIDIA graphics cards and 28 processor threads, and a MacBook with Intel graphics. Expect rough edges on other setups, and please report what you run into.
+This is `0.2.0`, an early release. So far it has been tried on Pop!_OS Linux (a desktop PC with two NVIDIA graphics cards and 28 processor threads, and a MacBook with Intel graphics) and on Windows 11 (a laptop with Intel integrated graphics). Expect rough edges on other setups, and please report what you run into.
 
 ## Install
 
@@ -23,7 +23,7 @@ To check the script first, or to install a specific version:
 ```sh
 curl -fsSL -o install.sh https://raw.githubusercontent.com/pherritelabs/syslounge/main/install.sh
 less install.sh
-sh install.sh --version v0.1.0
+sh install.sh --version v0.2.0
 ```
 
 You can also download an archive and `SHA256SUMS` from the [releases page](https://github.com/pherritelabs/syslounge/releases), check `sha256sum -c SHA256SUMS` (and optionally `gh attestation verify`), and place `syslounge` in `~/.local/bin`.
@@ -64,6 +64,16 @@ Other commands:
 - **The same colour on the hardware** — the load that session causes.
 - **White** — everything else on the PC.
 - **Stripes** — "likely" attribution, where the match is not certain.
+
+## Customize & tour
+
+Open the sliders button in the top bar to switch between one-click themes (Workshop, Midnight Studio, Retro Lab, Nordic), customize individual stations live (Floor, Stage, Sofa, Rug, Bookshelf, Whiteboard, Computers, CPU cores, RAM, Internet, GPU, Battery), hide room meters, toggle calm motion, or try the bare-room view.
+
+![Room customization and faded-edge stage](docs/customize.png)
+
+On your first visit a short tour swings the camera to each station and a live agent robot. Click **`?`** in the top bar (or **`Replay room tour`** inside Room settings) to run it again anytime.
+
+![Guided onboarding tour](docs/tour.png)
 
 ## Agents
 

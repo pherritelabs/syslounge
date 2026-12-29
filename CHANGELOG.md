@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.0 — 2026-12-29
+
+Adds Windows support, live room customization and themes, and a guided onboarding tour.
+
+- **Windows support (`x86_64`):** native Windows collector (processor threads, memory, processes, PEB session-ID attribution, TCP connections, drives, laptop battery, and NVIDIA NVML via `nvml.dll`), Windows MSVC CI, and signed-provenance `syslounge-<tag>-windows-x86_64.zip` release archives.
+- **Live room customization & themes:** docked non-modal Room settings panel with 4 one-click themes (Workshop, Midnight Studio, Retro Lab, Nordic) and live style pickers for Mood, Floor, Stage (Diorama plinth / Faded edges), Sofa, Rug, Bookshelf, Whiteboard, Computers, CPU cores, RAM, Internet, GPU, and Battery, plus Meters switch, Motion control, Bare-room mode, remembered camera view, and gentle idle camera drift.
+- **Guided onboarding tour:** first-visit walkthrough that swings the camera smoothly to each hardware station and a live agent robot with short explanations, replayable anytime from the `?` button or Room settings.
+- **Fixes & visual polish:** prevented doorway spawn/exit overlap stalls, hid all meter casings/beads and front contact shadows when Meters are off, clipped floor-lamp and door light pools to the floor edges, fixed core-memory deck rendering, and fixed Internet fiber pulses after style swaps plus storage drive bead overflow.
+
 ## 0.1.0 — 2026-12-27
 
 First early release of SysLounge for Linux (`x86_64` and `aarch64`).

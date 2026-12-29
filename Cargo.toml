@@ -1,6 +1,6 @@
 [package]
 name = "syslounge"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 authors = ["Pherrite Labs"]
 description = "A system monitor in the shape of a live 3D room that shows what your PC and AI coding agents are up to."
