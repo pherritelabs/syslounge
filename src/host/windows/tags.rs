@@ -112,8 +112,10 @@ fn environment(pid: i32) -> Option<Zeroizing<Vec<u8>>> {
     found
 }
 
-/// The environment bytes of an open program. Where the size of the environment
-/// is not told, the memory is read in pieces until the block ends.
+/// The environment bytes of an open program. The size of the environment
+/// stands in the parameters, and is read exactly; where that is not told, the
+/// memory is read in pieces until the block ends. A read that crosses the end
+/// of its pieces still holds the bytes that were reached.
 fn whole_environment(handle: HANDLE) -> Option<Zeroizing<Vec<u8>>> {
     let peb = peb_of(handle)?;
     // The parameters of the program come out of the peb, and the environment
@@ -124,8 +126,12 @@ fn whole_environment(handle: HANDLE) -> Option<Zeroizing<Vec<u8>>> {
     if block.is_null() {
         return None;
     }
-    let mut read = read_bytes(handle, block, CHUNK)?;
-    while read.len() % CHUNK == 0 && read.len() < MAX_SIZE && !ended(&read) {
+    let told = pointer_at(handle, unsafe { parameters.add(0x3F0) })
+        .map(|place| place as usize)
+        .filter(|&size| size > 0 && size < MAX_SIZE)
+        .unwrap_or(CHUNK);
+    let mut read = read_bytes(handle, block, told)?;
+    while read.len() == told && told == CHUNK && read.len() < MAX_SIZE && !ended(&read) {
         let Some(piece) = read_bytes(handle, unsafe { block.add(read.len()) }, CHUNK) else {
             return Some(Zeroizing::new(read));
         };
@@ -145,15 +151,18 @@ fn ended(piece: &[u8]) -> bool {
 }
 
 /// The facts about a program that stand in the memory it was started with. Only
-/// the peb is read out of them.
+/// the peb is read out of them. The system asks for the whole 48 bytes of this
+/// table; one short is one turned-away read.
 #[repr(C)]
 struct Basic {
     exit: i32,
     spare: u32,
     peb: *mut u8,
     affinity: usize,
-    priority: i64,
+    priority: i32,
+    spare_two: u32,
     id: usize,
+    from: usize,
 }
 
 /// The peb of a program, from the tables of the system.
@@ -165,7 +174,9 @@ fn peb_of(handle: HANDLE) -> Option<*mut u8> {
         peb: std::ptr::null_mut(),
         affinity: 0,
         priority: 0,
+        spare_two: 0,
         id: 0,
+        from: 0,
     };
     let mut returned = 0u32;
     let done = unsafe {
@@ -199,7 +210,9 @@ fn pointer_at(handle: HANDLE, at: *mut u8) -> Option<*mut u8> {
     Some(usize::from_le_bytes(bytes) as *mut u8)
 }
 
-/// Some of the memory of another program.
+/// Some of the memory of another program. The read is asked for all of
+/// `size`, but what was reached before the read was turned away also counts
+/// as a reading; only a whole nothing does not.
 fn read_bytes(handle: HANDLE, at: *mut u8, size: usize) -> Option<Vec<u8>> {
     let mut bytes = vec![0u8; size];
     let mut read = 0usize;
@@ -212,7 +225,8 @@ fn read_bytes(handle: HANDLE, at: *mut u8, size: usize) -> Option<Vec<u8>> {
             &mut read,
         )
     };
-    if done == 0 || read == 0 {
+    let _ = done;
+    if read == 0 {
         return None;
     }
     bytes.truncate(read);
