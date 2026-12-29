@@ -39,7 +39,54 @@ const FLOORS = {
   }
 };
 
-export function studio({ scene, mesh, box, meterMesh }, renderer, plan, { floor = "oak", bare = false } = {}) {
+function sdRoundRect(x, z, x0, x1, z0, z1, r) {
+  const cx = (x0 + x1) * 0.5, cz = (z0 + z1) * 0.5;
+  const hx = (x1 - x0) * 0.5 - r, hz = (z1 - z0) * 0.5 - r;
+  const dx = Math.abs(x - cx) - hx, dz = Math.abs(z - cz) - hz;
+  return Math.hypot(Math.max(dx, 0), Math.max(dz, 0)) + Math.min(Math.max(dx, dz), 0) - r;
+}
+
+function smin(a, b, k = 1.5) {
+  const h = Math.max(k - Math.abs(a - b), 0) / k;
+  return Math.min(a, b) - h * h * k * 0.25;
+}
+
+export function fadedAlphaAt(x, z) {
+  const dMain = sdRoundRect(x, z, -12.9, 12.9, -7.2, 10.6, 1.4);
+  const dDoor = sdRoundRect(x, z, 12.2, 16.0, -1.65, 1.95, 0.9);
+  const dist = smin(dMain, dDoor, 1.5);
+  if (dist <= 0) return 1;
+  if (dist >= 4.2) return 0;
+  const t = dist / 4.2;
+  return Math.pow(1 - t * t * (3 - 2 * t), 1.4);
+}
+
+let fadedAlphaMap = null;
+function getFadedAlphaMap() {
+  if (fadedAlphaMap) return fadedAlphaMap;
+  const w = 390, h = 273;
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  const g = c.getContext("2d");
+  const img = g.createImageData(w, h);
+  const data = img.data;
+  for (let py = 0; py < h; py++) {
+    const wz = -12.05 + ((py + 0.5) / h) * 27.3;
+    for (let px = 0; px < w; px++) {
+      const wx = -18.5 + ((px + 0.5) / w) * 39;
+      const v = Math.round(fadedAlphaAt(wx, wz) * 255);
+      const i = (py * w + px) * 4;
+      data[i] = data[i + 1] = data[i + 2] = v;
+      data[i + 3] = 255;
+    }
+  }
+  g.putImageData(img, 0, 0);
+  fadedAlphaMap = new T.CanvasTexture(c);
+  return fadedAlphaMap;
+}
+
+export function studio({ scene, mesh, meterMesh, slot }, renderer, plan, { floor = "oak", bare = false, stage = "plinth" } = {}) {
   const { blocks, contacts, wood: edge } = plan;
   const pm = new T.PMREMGenerator(renderer);
   scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
@@ -49,52 +96,93 @@ export function studio({ scene, mesh, box, meterMesh }, renderer, plan, { floor 
   key.position.set(-7, 12, 7);
   rim.position.set(4, 5, -9);
   scene.add(key, rim);
-  box(ink, 0, -0.56, 1.6, 26.9, 0.94, 19.1, 0.37);
-  box(steel, 0, -0.23, 1.6, 26.68, 0.14, 18.88, 0.065);
-  box("#293848", 0, -0.125, 1.6, 26.58, 0.22, 18.78, 0.1);
+  const setPlinth = slot((sk, mode) => {
+    if (mode === "faded") return;
+    sk.box(ink, 0, -0.56, 1.6, 26.9, 0.94, 19.1, 0.37);
+    sk.box(steel, 0, -0.23, 1.6, 26.68, 0.14, 18.88, 0.065);
+    sk.box("#293848", 0, -0.125, 1.6, 26.58, 0.22, 18.78, 0.1);
+    const shadow = canvas(1024, 720);
+    shadow.g.filter = "blur(39px)";
+    shadow.g.fillRect(116, 129, 790, 460);
+    sk.mesh(new T.PlaneGeometry(35, 25), new T.MeshBasicMaterial({ map: shadow.map, transparent: true, opacity: 0.9, depthWrite: false }),
+      0.45, -1.13, 0.4, -Math.PI / 2).layers.set(1);
+  });
+  const plinthGeo = new T.PlaneGeometry(26, 18.2);
+  const fadedGeo = new T.PlaneGeometry(39, 27.3);
   const { g, map } = canvas(3120, 2184);
   const floorMat = new T.MeshStandardMaterial({ map, roughness: 0.62 });
-  mesh(new T.PlaneGeometry(26, 18.2), floorMat, 0, 0, 1.6, -Math.PI / 2).layers.set(1);
+  const floorMesh = mesh(plinthGeo, floorMat, 0, 0, 1.6, -Math.PI / 2);
+  floorMesh.layers.set(1);
+  floorMesh.receiveShadow = true;
 
-  function paintFloor(style = "oak", isBare = false) {
+  let currentStage = null;
+  function applyStage(mode) {
+    currentStage = mode;
+    const isFaded = mode === "faded";
+    setPlinth(mode);
+    floorMesh.geometry = isFaded ? fadedGeo : plinthGeo;
+    floorMesh.position.set(isFaded ? 1 : 0, 0, 1.6);
+    floorMesh.castShadow = !isFaded;
+    floorMesh.receiveShadow = true;
+    floorMat.transparent = isFaded;
+    floorMat.alphaMap = isFaded ? getFadedAlphaMap() : null;
+    floorMat.depthWrite = true;
+    floorMat.needsUpdate = true;
+  }
+
+  function paintFloor(style = "oak", isBare = false, mode = currentStage) {
+    const resolvedStage = mode === "faded" ? "faded" : "plinth";
+    if (resolvedStage !== currentStage) applyStage(resolvedStage);
+    const isFaded = resolvedStage === "faded";
+    const scale = isFaded ? 80 : 120;
+    const xMin = isFaded ? -18.5 : -13, xMax = isFaded ? 20.5 : 13;
+    const zMin = isFaded ? -12.05 : -7.5, zMax = isFaded ? 15.25 : 10.7;
+    const w = xMax - xMin, d = zMax - zMin;
     const f = FLOORS[style] || FLOORS.oak;
     floorMat.roughness = f.roughness;
     g.save();
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.filter = "none";
-    g.scale(120, 120);
-    g.translate(13, 7.5);
+    g.scale(scale, scale);
+    g.translate(-xMin, -zMin);
     g.fillStyle = f.tile;
-    g.fillRect(-13, -7.5, 26, 18.2);
+    g.fillRect(xMin, zMin, w, d);
     if (style === "concrete") {
       // Continuous studio concrete with wide expansion joints and fine terrazzo flecks.
       g.strokeStyle = f.line;
       g.lineWidth = 0.018;
-      for (let i = -13; i < 13; i += 2.6) for (let j = -7.5; j < 10.7; j += 2.6) g.strokeRect(i, j, 2.6, 2.6);
+      const gx0 = Math.floor(xMin / 2.6) * 2.6, gz0 = Math.floor(zMin / 2.6) * 2.6;
+      for (let i = gx0; i < xMax; i += 2.6) for (let j = gz0; j < zMax; j += 2.6) g.strokeRect(i, j, 2.6, 2.6);
       let s = 919;
       const rnd = () => (s = s * 16807 % 2147483647) / 2147483647;
-      for (let j = 0; j < 26000; j++) {
+      const flecks = isFaded ? 39000 : 26000;
+      for (let j = 0; j < flecks; j++) {
         g.fillStyle = j % 3 === 0 ? "#ffffff12" : j % 3 === 1 ? "#1b232c16" : "#c6bca911";
         const r = 0.012 + rnd() * 0.03;
-        g.fillRect(rnd() * 26 - 13, rnd() * 18.2 - 7.5, r, r);
+        g.fillRect(xMin + rnd() * w, zMin + rnd() * d, r, r);
       }
     } else {
-      for (let i = -13; i < 13; i += 1.3) for (let j = -7.5; j < 10.7; j += 1.25) {
+      const tx0 = -13 - Math.ceil((-13 - xMin) / 1.3) * 1.3;
+      const tz0 = -7.5 - Math.ceil((-7.5 - zMin) / 1.25) * 1.25;
+      for (let i = tx0; i < xMax; i += 1.3) for (let j = tz0; j < zMax; j += 1.25) {
         g.strokeStyle = f.line;
         g.lineWidth = 0.012;
         g.strokeRect(i, j, 1.3, 1.25);
       }
       g.save();
+      const woodRight = isFaded && edge >= 13 ? xMax : edge;
       g.beginPath();
-      g.rect(-13, 1.96, 13 + edge, 8.74);
+      g.rect(xMin, 1.96, woodRight - xMin, zMax - 1.96);
       g.clip();
       if (style === "herringbone") {
         const bw = 1.05, bh = 0.35;
         g.translate(-13, 1.96);
         g.rotate(-Math.PI / 4);
+        const r0 = isFaded ? -40 : -28, r1 = isFaded ? 44 : 28;
+        const c0 = isFaded ? -28 : -18, c1 = isFaded ? 56 : 38;
         let idx = 0;
-        for (let row = -28; row < 28; row++) {
-          for (let col = -18; col < 38; col++) {
+        for (let row = r0; row < r1; row++) {
+          for (let col = c0; col < c1; col++) {
             const x = col * (bw + bh) * 0.5 + (row & 1 ? bw * 0.5 : 0);
             const y = row * bh;
             g.fillStyle = f.planks[(Math.abs(row * 5 + col * 3 + idx) % f.planks.length)];
@@ -106,31 +194,39 @@ export function studio({ scene, mesh, box, meterMesh }, renderer, plan, { floor 
           }
         }
       } else {
-        for (let i = 0; i < 20; i++) for (let j = -1; j < 7; j++) {
+        const iMax = isFaded ? 29 : 20, jMin = isFaded ? -3 : -1, jMax = isFaded ? 9 : 7;
+        g.lineWidth = 0.012;
+        for (let i = 0; i < iMax; i++) for (let j = jMin; j < jMax; j++) {
           const x = -13 + j * 4.6 + i % 3 * 1.53, y = 1.96 + i * 0.47;
-          g.fillStyle = f.planks[(i * 7 + j + 5) % f.planks.length];
+          const pIdx = ((i * 7 + j + 5) % f.planks.length + f.planks.length) % f.planks.length;
+          g.fillStyle = f.planks[pIdx];
           g.fillRect(x, y, 4.6, 0.47);
           g.strokeStyle = f.seam;
           g.strokeRect(x, y, 4.6, 0.47);
         }
       }
-      g.setTransform(120, 0, 0, 120, 13 * 120, 7.5 * 120);
+      g.setTransform(scale, 0, 0, scale, -xMin * scale, -zMin * scale);
       let seed = 510;
       const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
-      for (let j = 0; j < 42000; j++) {
+      const strokes = isFaded ? 60000 : 42000;
+      const gw = isFaded ? woodRight - xMin : 26;
+      const gd = isFaded ? zMax - 1.96 : 8.75;
+      for (let j = 0; j < strokes; j++) {
         g.fillStyle = j % 2 ? f.grainA : f.grainB;
-        g.fillRect(random() * 26 - 13, 1.96 + random() * 8.75, 0.015 + random() * 0.23, 0.012);
+        g.fillRect(xMin + random() * gw, 1.96 + random() * gd, 0.015 + random() * 0.23, 0.012);
       }
       g.restore();
     }
     g.save();
     // Skip the archive shelf footprint shadow (blocks[1]) when the room is bare.
+    const blurScale = scale / 120;
     for (const [l, r, b, f2] of blocks.slice(isBare ? 2 : 1, 4)
       .concat([[-12.6, -3.6, -6, -1.5], [-3.2, 1.6, -6, -1.5]])) {
       for (const blur of [22, 84]) {
-        g.shadowBlur = blur;
-        g.shadowOffsetX = blur * 0.36;
-        g.shadowOffsetY = -blur * 0.2;
+        const sb = blur * blurScale;
+        g.shadowBlur = sb;
+        g.shadowOffsetX = sb * 0.36;
+        g.shadowOffsetY = -sb * 0.2;
         g.shadowColor = "#060911ed";
         g.fillStyle = "#25303a";
         g.fillRect(l + 0.1, b + 0.1, r - l - 0.2, f2 - b - 0.2);
@@ -139,11 +235,11 @@ export function studio({ scene, mesh, box, meterMesh }, renderer, plan, { floor 
     // Blur the contact itself. A canvas drop shadow also paints the source
     // rectangle, which would leave a hard edge around open shelves.
     g.restore();
-    for (const [x,z,w,d] of contacts.filter(([, z]) => z !== 9.42)) {
+    for (const [x,z,w2,d2] of contacts.filter(([, z]) => z !== 9.42)) {
       for (const [blur,alpha] of [[.11,.54],[.28,.32]]) {
-        g.filter = "blur(" + Math.min(blur,d / 4) * 120 + "px)";
+        g.filter = "blur(" + Math.min(blur,d2 / 4) * scale + "px)";
         g.fillStyle = "rgba(5,10,16," + alpha + ")";
-        g.fillRect(x - w * .47, z - d * .47, w * .94, d * .94);
+        g.fillRect(x - w2 * .47, z - d2 * .47, w2 * .94, d2 * .94);
       }
     }
     g.filter = "none";
@@ -151,7 +247,8 @@ export function studio({ scene, mesh, box, meterMesh }, renderer, plan, { floor 
     map.needsUpdate = true;
   }
 
-  paintFloor(floor, bare);
+  applyStage(stage === "faded" ? "faded" : "plinth");
+  paintFloor(floor, bare, stage);
   // Front meter-board and drive contact shadows hide together with the meters.
   const meterContacts = contacts.filter(([, z]) => z === 9.42);
   if (meterContacts.length) {
@@ -169,11 +266,6 @@ export function studio({ scene, mesh, box, meterMesh }, renderer, plan, { floor 
       new T.MeshBasicMaterial({ map: mc.map, transparent: true, depthWrite: false }), 0, 0.008, 9.2, -Math.PI / 2));
     overlay.layers.set(1);
   }
-  const shadow = canvas(1024, 720);
-  shadow.g.filter = "blur(39px)";
-  shadow.g.fillRect(116, 129, 790, 460);
-  mesh(new T.PlaneGeometry(35, 25), new T.MeshBasicMaterial({ map: shadow.map, transparent: true, opacity: 0.9, depthWrite: false }),
-  0.45, -1.13, 0.4, -Math.PI / 2).layers.set(1);
   return { setFloor: paintFloor };
 }
 

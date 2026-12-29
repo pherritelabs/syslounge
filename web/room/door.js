@@ -13,12 +13,16 @@ export const landing = [
   [cx + HALF, cx + HALF + 0.32, cz - 0.28, cz + 0.34]
 ];
 
-export function door(k) {
-  const { solid, mesh, scene, anchor, box } = k;
-  // Carry the case's three layers around the landing.
-  box(ink, cx, -0.56, 0.1, 3.47, 0.94, 3.88, 0.33);
-  box(steel, cx, -0.23, 0.1, 3.28, 0.14, 3.67, 0.065);
-  box("#374959", cx, -0.115, 0.1, 3.18, 0.22, 3.56, 0.09);
+export function door(k, { stage = "plinth" } = {}) {
+  const { solid, mesh, scene, anchor, box, slot } = k;
+  // Carry the case's three layers around the landing; hidden when the stage fades out.
+  const setStage = slot((sk, mode) => {
+    if (mode === "faded") return;
+    sk.box(ink, cx, -0.56, 0.1, 3.47, 0.94, 3.88, 0.33);
+    sk.box(steel, cx, -0.23, 0.1, 3.28, 0.14, 3.67, 0.065);
+    sk.box("#374959", cx, -0.115, 0.1, 3.18, 0.22, 3.56, 0.09);
+  });
+  setStage(stage);
   box(ink, cx, 0.014, cz + 0.08, 1.98, 0.038, 0.66, 0.015);
   box(steel, cx, 0.038, cz + 0.33, 1.87, 0.025, 0.12);
   const lights = [];
@@ -67,5 +71,5 @@ export function door(k) {
     lamp.intensity = 2 + lit * 5;
     glow.color.setScalar(0.75 + lit * 0.5);
   });
-  return (list) => { bots = list; };
+  return Object.assign((list) => { bots = list; }, { setStage });
 }

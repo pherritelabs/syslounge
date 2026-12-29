@@ -44,25 +44,59 @@ export function atmosphere(scene, renderer) {
     scene.add(s);
     return s;
   };
-  const lampGlow = glow(0xffd9a0, -11.9, 2.72, 1.95, 2.3, 0.5);   // floor lamp shade
-  const doorGlow = glow(0xff9a4d, 14.2, 1.25, -0.55, 3.1, 0.32);  // door, a lit room below
+  const lampGlow = glow(0xffd9a0, -12.1, 2.73, 1.68, 1.85, 0.45);   // floor lamp shade
+  const doorGlow = glow(0xff9a4d, 14.45, 1.15, -0.75, 2.6, 0.32);  // door, a lit room below
 
   // Warm pools where light lands: baked into the cached exhibit, layer 1.
-  const pool = (map, x, z, size, opacity) => {
-    const m = new T.Mesh(new T.PlaneGeometry(size, size), new T.MeshBasicMaterial({
+  // Cropped to the floor bounds with a soft feather so light does not spill off the edge.
+  const clippedPool = (size, cx, cz, diameter, stops, opacity, clip, feather = 0.45) => {
+    const r = diameter / 2;
+    const x0 = Math.max(cx - r, clip.minX ?? -Infinity);
+    const x1 = Math.min(cx + r, clip.maxX ?? Infinity);
+    const z0 = Math.max(cz - r, clip.minZ ?? -Infinity);
+    const z1 = Math.min(cz + r, clip.maxZ ?? Infinity);
+    const w = x1 - x0, d = z1 - z0;
+    const cw = Math.max(16, Math.round(size * (w / diameter)));
+    const ch = Math.max(16, Math.round(size * (d / diameter)));
+    const c = document.createElement("canvas");
+    c.width = cw;
+    c.height = ch;
+    const g = c.getContext("2d");
+    const px = ((cx - x0) / w) * cw;
+    const pz = ((cz - z0) / d) * ch;
+    const pr = (r / diameter) * size;
+    const grad = g.createRadialGradient(px, pz, 0, px, pz, pr);
+    for (const [at, color] of stops) grad.addColorStop(at, color);
+    g.fillStyle = grad;
+    g.fillRect(0, 0, cw, ch);
+    const fpx = (feather / diameter) * size;
+    g.globalCompositeOperation = "destination-in";
+    const mask = (grad2) => {
+      grad2.addColorStop(0, "rgba(0,0,0,0)");
+      grad2.addColorStop(1, "rgba(0,0,0,1)");
+      g.fillStyle = grad2;
+      g.fillRect(0, 0, cw, ch);
+    };
+    if (clip.minX != null && cx - r < clip.minX) mask(g.createLinearGradient(0, 0, fpx, 0));
+    if (clip.maxX != null && cx + r > clip.maxX) mask(g.createLinearGradient(cw, 0, cw - fpx, 0));
+    if (clip.minZ != null && cz - r < clip.minZ) mask(g.createLinearGradient(0, 0, 0, fpx));
+    if (clip.maxZ != null && cz + r > clip.maxZ) mask(g.createLinearGradient(0, ch, 0, ch - fpx));
+    const map = new T.CanvasTexture(c);
+    map.colorSpace = T.SRGBColorSpace;
+    const m = new T.Mesh(new T.PlaneGeometry(w, d), new T.MeshBasicMaterial({
       map, transparent: true, opacity, blending: T.AdditiveBlending,
       depthWrite: false, toneMapped: false, fog: false
     }));
     m.rotation.x = -Math.PI / 2;
-    m.position.set(x, 0.02, z);
+    m.position.set((x0 + x1) / 2, 0.02, (z0 + z1) / 2);
     m.layers.set(1);
     scene.add(m);
     return m;
   };
-  const warmPoolMap = radial(256, [[0, "#ffbe8290"], [0.5, "#ff9e5840"], [1, "#ff9e5800"]]);
-  const doorPoolMap = radial(256, [[0, "#ff9a4d80"], [0.5, "#e0703040"], [1, "#e0703000"]]);
-  const warmPool = pool(warmPoolMap, -11.4, 2.5, 5.6, 0.9);
-  const doorPool = pool(doorPoolMap, 12.9, -0.6, 4.4, 0.95);
+  const warmPool = clippedPool(256, -11.4, 2.5, 5.6, [[0, "#ffbe8290"], [0.5, "#ff9e5840"], [1, "#ff9e5800"]], 0.9,
+    { minX: -12.95, maxX: 12.95, minZ: -7.45, maxZ: 10.65 });
+  const doorPool = clippedPool(256, 13.6, -0.15, 4.0, [[0, "#ff9a4d80"], [0.5, "#e0703040"], [1, "#e0703000"]], 0.9,
+    { maxX: 15.95, minZ: -1.35, maxZ: 1.82 });
 
   // Dust motes in the air, drifting so slowly you only feel them.
   const motes = radial(64, [[0, "#ffffff"], [0.4, "#ffffff88"], [1, "#ffffff00"]]);
@@ -98,7 +132,7 @@ export function atmosphere(scene, renderer) {
     scene.fog.density = mood.density;
     warm.intensity = mood.warm;
     cool.intensity = mood.cool;
-    lampGlow.material.opacity = .5 * mood.glow;
+    lampGlow.material.opacity = .45 * mood.glow;
     doorGlow.material.opacity = .32 * mood.glow;
     dust.material.opacity = mood.dust;
   };

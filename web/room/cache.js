@@ -52,8 +52,11 @@ float tap(vec2 uv,float z,float r){
     fragmentShader: `varying vec2 v; uniform sampler2D depthMap,picture;
  void main(){
   gl_FragDepth=texture2D(depthMap,v).x;
-  gl_FragColor=texture2D(picture,v);
+  vec4 c=texture2D(picture,v);
+  if(c.a>0.0005) c.rgb/=c.a;
+  gl_FragColor=c;
   #include <colorspace_fragment>
+  gl_FragColor.rgb*=gl_FragColor.a;
  }`
   }));
   renderer.autoClear = false;

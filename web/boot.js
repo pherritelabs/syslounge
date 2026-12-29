@@ -61,7 +61,7 @@ async function startRoom(canvas, context, feed, first) {
   k.rest = false;
   const prefsPanel = $("#preferences"), settings = $("#settings"), closeSettingsBtn = $("#close-settings");
   const extras = $("#extras"), pastime = $("#pastime"), mood = $("#mood");
-  const floor = $("#floor"), lounge = $("#lounge"), rug = $("#rug"), shelf = $("#shelf"), board = $("#board"), desk = $("#desk"), cpu = $("#cpu");
+  const floor = $("#floor"), stage = $("#stage"), lounge = $("#lounge"), rug = $("#rug"), shelf = $("#shelf"), board = $("#board"), desk = $("#desk"), cpu = $("#cpu");
   const ram = $("#ram"), net = $("#net"), gpu = $("#gpu"), bat = $("#battery");
   const gpuField = $("#gpu-field"), batteryField = $("#battery-field");
   const over = $("#over"), motion = $("#motion");
@@ -80,6 +80,7 @@ async function startRoom(canvas, context, feed, first) {
     motion.value = p.motion;
     pastime.value = p.pastime;
     floor.value = p.floor;
+    stage.value = p.stage;
     lounge.value = p.lounge;
     rug.value = p.rug;
     shelf.value = p.shelf;
@@ -100,6 +101,7 @@ async function startRoom(canvas, context, feed, first) {
     motion: motion.value,
     pastime: pastime.value,
     floor: floor.value,
+    stage: stage.value,
     lounge: lounge.value,
     rug: rug.value,
     shelf: shelf.value,
@@ -122,7 +124,7 @@ async function startRoom(canvas, context, feed, first) {
   const d = first, plan = layout(d), rig = cameraRig(renderer, d.gpus.length, plan.front.storageX);
   gpuField.hidden = !d.gpus.length;
   batteryField.hidden = !d.battery;
-  const roomStudio = studio(k, renderer, plan, { floor: k.preferences.floor, bare: k.preferences.pastime === "bare" });
+  const roomStudio = studio(k, renderer, plan, { floor: k.preferences.floor, bare: k.preferences.pastime === "bare", stage: k.preferences.stage });
   const roomHardware = hardware(k, d, k.preferences);
   const roomWorkshop = workshop(k, plan, k.preferences);
   const roomNetwork = network(k, d, k.preferences);
@@ -130,7 +132,7 @@ async function startRoom(canvas, context, feed, first) {
   storage(k, d, plan);
   servers(k, d, plan);
   const roomBattery = battery(k, d, plan, k.preferences);
-  const setDoorBots = door(k);
+  const setDoorBots = door(k, { stage: k.preferences.stage });
   k.finish();
   k.retune = shadows(scene, renderer);
   k.retune(k.preferences);
@@ -179,7 +181,8 @@ async function startRoom(canvas, context, feed, first) {
     k.preferences = next;
     writeControls(next);
     try { localStorage.setItem(storeKey, JSON.stringify(next)); } catch { unavailable(); }
-    if (prev.floor !== next.floor || prevBare !== nextBare) roomStudio.setFloor(next.floor, nextBare);
+    if (prev.floor !== next.floor || prevBare !== nextBare || prev.stage !== next.stage) roomStudio.setFloor(next.floor, nextBare, next.stage);
+    if (prev.stage !== next.stage) setDoorBots.setStage(next.stage);
     if (prev.lounge !== next.lounge) roomWorkshop.setLounge(next.lounge);
     if (prev.rug !== next.rug || prevBare !== nextBare) roomWorkshop.setRug(next.rug, nextBare);
     if (prev.shelf !== next.shelf || prevBare !== nextBare) roomWorkshop.setShelf(next.shelf, nextBare);

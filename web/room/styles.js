@@ -4,6 +4,7 @@
 export const STYLES = {
   mood: ["evening", "day", "night"],
   floor: ["oak", "walnut", "birch", "herringbone", "concrete"],
+  stage: ["plinth", "faded"],
   lounge: ["petrol", "cognac", "midnight", "sage", "daybed"],
   rug: ["terracotta", "oatmeal", "midnight", "kilim", "checkered"],
   shelf: ["credenza", "library", "vinyl", "filing", "gallery"],
@@ -25,6 +26,7 @@ export const DEFAULTS = {
   meters: true,
   motion: "auto",
   floor: "oak",
+  stage: "plinth",
   lounge: "petrol",
   rug: "terracotta",
   shelf: "credenza",
@@ -44,6 +46,7 @@ export const THEMES = {
     label: "Workshop",
     mood: "evening",
     floor: "oak",
+  stage: "plinth",
     lounge: "petrol",
     rug: "terracotta",
     shelf: "credenza",
