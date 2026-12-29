@@ -462,6 +462,10 @@ mod tests {
         assert_eq!(get("/feed", &[here, origin]), Decision::Forbidden);
     }
 
+    #[cfg_attr(
+        target_os = "windows",
+        ignore = "Windows loopback TCP buffers 40+ MB dynamically without blocking"
+    )]
     #[test]
     fn a_client_that_reads_too_slowly_is_dropped() {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();

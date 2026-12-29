@@ -15,6 +15,7 @@ import { pose, sessionLoad, seedOf } from "./poses.js";
 // back. Here they get their bodies, their paint and their light.
 const REST = new Color("#c9ccc8");
 const mixed = new Color();
+export const activeHelper = (a) => place(a) !== "rest";
 
 export async function crew(k, d, plan, { instant = false } = {}) {
   const models = {}, bots = [], blocks = plan.blocks.map((r) => grow(r, 0.74));
@@ -68,6 +69,7 @@ export async function crew(k, d, plan, { instant = false } = {}) {
     // Helpers stay as they were: they belong to a session and report back.
     const helperKeys = new Set();
     for (const s of data.sessions) for (const a of s.helpers) {
+      if (!activeHelper(a)) continue;
       const key = s.key + "/" + a.id;
       helperKeys.add(key);
       let b = bots.find((o) => o.key === key);

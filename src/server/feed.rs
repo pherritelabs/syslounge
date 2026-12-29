@@ -192,6 +192,10 @@ mod tests {
         assert!(serve_within(&mut server, &feed, Duration::from_secs(5)).is_ok());
     }
 
+    #[cfg_attr(
+        target_os = "windows",
+        ignore = "Windows loopback TCP buffers 40+ MB dynamically without blocking"
+    )]
     #[test]
     fn a_page_that_does_not_read_is_dropped_at_the_limit() {
         // The client stays but reads nothing.

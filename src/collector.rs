@@ -1067,19 +1067,30 @@ mod tests {
         fn run(session: &str, program: &str, arguments: &[&str]) -> Self {
             // Windows has neither of the two programs of a test; its twins
             // answer the same way: one that just lives, one that works.
+            // Use full System32 paths because `env_clear()` drops `PATH`.
             #[cfg(target_os = "windows")]
-            let (program, arguments, waited_for) = match (program, arguments) {
-                ("sleep", _) => (
-                    "cmd.exe".to_string(),
-                    vec!["/C", "ping", "-n", "30", "127.0.0.1"],
-                    "cmd.exe".to_string(),
-                ),
-                ("sh", _) => (
-                    "powershell.exe".to_string(),
-                    vec!["-NoProfile", "-Command", "while (1) { 1 }"],
-                    "powershell.exe".to_string(),
-                ),
-                _ => (program.to_string(), arguments.to_vec(), program.to_string()),
+            let (program, arguments, waited_for) = {
+                let sys32 = std::env::var_os("SystemRoot")
+                    .map(PathBuf::from)
+                    .unwrap_or_else(|| PathBuf::from(r"C:\Windows"))
+                    .join("System32");
+                match (program, arguments) {
+                    ("sleep", _) => (
+                        sys32.join("PING.EXE"),
+                        vec!["-n", "30", "127.0.0.1"],
+                        "ping.exe".to_string(),
+                    ),
+                    ("sh", _) => (
+                        sys32.join("cmd.exe"),
+                        vec!["/C", "for /L %i in (1,0,2) do @rem"],
+                        "cmd.exe".to_string(),
+                    ),
+                    _ => (
+                        PathBuf::from(program),
+                        arguments.to_vec(),
+                        program.to_string(),
+                    ),
+                }
             };
             #[cfg(target_os = "linux")]
             let waited_for = program;
@@ -1087,11 +1098,16 @@ mod tests {
                 .args(arguments)
                 .env_clear()
                 .env("CLAUDE_CODE_SESSION_ID", session)
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
                 .spawn()
                 .unwrap();
             let tagged = Self(child);
             // Until it starts, it shows this program's environment.
-            while read_table()[&tagged.pid()].name != waited_for {
+            while read_table()
+                .get(&tagged.pid())
+                .is_none_or(|p| p.name != waited_for)
+            {
                 thread::sleep(Duration::from_millis(5));
             }
             tagged

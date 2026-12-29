@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { residents } from "./residents.js";
 import { household, hidden } from "./robots/household.js";
 import { assign } from "./robots/stations.js";
+import { activeHelper } from "./robots/crew.js";
 import { seedOf } from "./robots/poses.js";
 import { layout } from "./layout.js";
 import { grow, crosses, distance } from "./robots/paths.js";
@@ -454,4 +455,8 @@ test("resting helpers count toward sofa capacity so extra residents sit at cafe 
     assert.equal(b.type, "cafe", `${key} should sit at cafe`);
     assert(!b.overflow, `${key} should not stand in overflow`);
   }
+
+  // Finished helpers are filtered out by crew.js so they report back instead of occupying the sofa.
+  assert.equal(activeHelper({ activity: "rest", steps: [{ kind: "finished", count: 1, at_ms: 0 }] }), false);
+  assert.equal(activeHelper({ activity: "command", steps: [{ kind: "ran_command", count: 1, at_ms: 0 }] }), true);
 });

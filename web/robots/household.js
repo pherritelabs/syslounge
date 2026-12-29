@@ -51,7 +51,7 @@ export function household({ bots, plan, walls, instant, create }) {
     const working = all.some(r => r.local?.busy || (session(r) && place(session(r)) !== "rest"));
     const present = new Set(bots.filter(b => b.type !== "door").map(b => b.key));
     const eligible = idle.filter(r => extras || !working || r.local || r.s || present.has(r.key) || pending.includes(r.key) || !bots.length);
-    const restHelpers = d.sessions.reduce((n, s) => n + (s.helpers ?? []).filter((a) => place(a) === "rest").length, 0);
+    const restHelpers = bots.filter((b) => b.helper && b.type === "rest" && !b.done).length;
     const sofaFree = Math.max(0, plan.slots.rest.length - restHelpers);
     const seats = new Set();
     for (const r of eligible) {
