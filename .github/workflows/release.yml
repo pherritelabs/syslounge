@@ -130,11 +130,13 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
-    env:
-      RUSTFLAGS: --remap-path-prefix=${{ github.workspace }}=/build --remap-path-prefix=${{ runner.temp }}=/tmp -C link-arg=/PDBALTPATH:%_PDB%
     steps:
       # actions/checkout v7.0.1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Set RUSTFLAGS
+        shell: pwsh
+        run: |
+          Add-Content -Path $env:GITHUB_ENV -Value "RUSTFLAGS=--remap-path-prefix=$env:GITHUB_WORKSPACE=/build --remap-path-prefix=$env:RUNNER_TEMP=/tmp -C link-arg=/PDBALTPATH:%_PDB%"
       # actions/download-artifact v4.3.0
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
@@ -151,7 +153,15 @@ jobs:
           $size = (Get-Item $bin).Length
           Write-Host "Binary size: $size bytes"
           if ($size -gt (25 * 1024 * 1024)) { throw "binary too large: $size bytes" }
-          python -c "import os, sys; data = open(r'$bin', 'rb').read(); ws = os.environ['GITHUB_WORKSPACE']; bad = [ws, ws.replace(chr(92), '/')]; hits = [b for b in bad if b.encode() in data]; sys.exit('Workspace path found in release binary: ' + str(hits)) if hits else None"
+          @'
+          import os, sys
+          data = open("target/x86_64-pc-windows-msvc/release/syslounge.exe", "rb").read()
+          ws = os.environ["GITHUB_WORKSPACE"]
+          bad = [ws, ws.replace(chr(92), "/")]
+          hits = [b for b in bad if b.encode() in data]
+          if hits:
+              sys.exit(f"Workspace path found in release binary: {hits}")
+          '@ | python -
           if ($LASTEXITCODE -ne 0) { throw "workspace path check failed" }
           $p = Start-Process -FilePath $bin `
             -ArgumentList "demo","--port","8855","--no-open" `
@@ -179,7 +189,22 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path out | Out-Null
-          python -c "import os, zipfile; ref = os.environ['GITHUB_REF_NAME']; dst = f'out/syslounge-{ref}-windows-x86_64.zip'; files = [('LICENSE', 'LICENSE'), ('NOTICE', 'NOTICE'), ('README.md', 'README.md'), ('target/x86_64-pc-windows-msvc/release/syslounge.exe', 'syslounge.exe')]; zf = zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED); [zf.writestr(zipfile.ZipInfo(name, (2026, 1, 1, 0, 0, 0)), open(src, 'rb').read()) for src, name in files]; zf.close()"
+          @'
+          import os, zipfile
+          ref = os.environ["GITHUB_REF_NAME"]
+          dst = f"out/syslounge-{ref}-windows-x86_64.zip"
+          files = [
+              ("LICENSE", "LICENSE"),
+              ("NOTICE", "NOTICE"),
+              ("README.md", "README.md"),
+              ("target/x86_64-pc-windows-msvc/release/syslounge.exe", "syslounge.exe"),
+          ]
+          with zipfile.ZipFile(dst, "w", zipfile.ZIP_DEFLATED) as zf:
+              for src, name in files:
+                  info = zipfile.ZipInfo(name, (2026, 1, 1, 0, 0, 0))
+                  info.compress_type = zipfile.ZIP_DEFLATED
+                  zf.writestr(info, open(src, "rb").read())
+          '@ | python -
           if ($LASTEXITCODE -ne 0) { throw "zip packaging failed" }
       # actions/upload-artifact v4.6.2
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
