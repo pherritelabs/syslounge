@@ -358,6 +358,7 @@ export function panels(k, rig, bots, refresh) {
   rig.dismiss = dismiss;
   function select(value) {
     if (!value) return close();
+    k.endTour?.(false);
     k.closeSettings?.(false);
     id = value;
     info.hidden = false;
@@ -396,13 +397,14 @@ export function panels(k, rig, bots, refresh) {
   };
   canvas.onpointermove = (e) => {
     canvas.style.cursor = hit(e) ? "pointer" : "grab";
-    places.hover(e);
+    if (!k.tourActive?.()) places.hover(e);
   };
   canvas.addEventListener("pointerleave", () => places.hide());
   addEventListener("keydown", (e) => {
     if (e.key !== "Escape") return;
-    // Escape ends the many labels first, then settings, then the details panel.
-    if (places.open()) places.toggleAll(false, what);
+    // Escape ends the tour first, then many labels, then settings, then details.
+    if (k.tourActive?.()) k.endTour(true);
+    else if (places.open()) places.toggleAll(false, what);
     else if (!document.querySelector("#preferences")?.hidden) k.closeSettings?.(true);
     else close();
   });
@@ -415,6 +417,7 @@ export function panels(k, rig, bots, refresh) {
     $("footer").hidden = !section.hidden;
     $("#list").textContent = section.hidden ? "List view" : "Room view";
     if (!section.hidden) {
+      k.endTour?.(false);
       k.closeSettings?.(false);
       dismiss();
       list(data, selectRow);
@@ -471,7 +474,6 @@ export function panels(k, rig, bots, refresh) {
     phone: matchMedia("(max-aspect-ratio: 4/5)") });
   places.watchCamera(rig.controls);
   const what = $("#what");
-  what.onclick = () => places.toggleAll(null, what);
   k.frames.push(() => { if (rig.moving()) places.hide(); });
   let keyed = false;
   k.updates.push((d) => {

@@ -18,6 +18,7 @@ import { door } from "./room/door.js";
 import { crew } from "./robots/crew.js";
 import { cameraRig } from "./camera.js";
 import { resolvePreferences, applyTheme, matchingTheme } from "./room/styles.js";
+import { createTour, shouldAutoStartTour } from "./tour.js";
 
 const $ = (s) => document.querySelector(s);
 const priv = () => new URL(location.href).searchParams.has("private");
@@ -168,6 +169,7 @@ async function startRoom(canvas, context, feed, first) {
   settings.hidden = false;
   settings.onclick = () => {
     if (!prefsPanel.hidden) return closeSettings(true);
+    k.endTour?.(false);
     rig.dismiss?.();
     prefsPanel.hidden = false;
     settings.setAttribute("aria-pressed", "true");
@@ -229,6 +231,41 @@ async function startRoom(canvas, context, feed, first) {
   }
   addEventListener("resize", flash);
   rig.controls.addEventListener("change", touch);
+  const tour = createTour({
+    rig,
+    bots,
+    getData: () => current || first,
+    plan,
+    onStart: () => {
+      closeSettings(false);
+      rig.dismiss?.();
+      if (!table.hidden) {
+        table.hidden = true;
+        $("footer").hidden = false;
+        $("#list").textContent = "List view";
+      }
+      flash();
+    },
+    onEnd: () => { flash(); }
+  });
+  k.startTour = (i = 0) => tour.start(i);
+  k.endTour = (restore = true) => tour.end(restore);
+  k.toggleTour = () => tour.toggle();
+  k.tourActive = () => tour.active();
+  rig.onNav = () => tour.end(false);
+  $("#what").onclick = () => tour.toggle();
+  $("#replay-tour").onclick = () => {
+    closeSettings(false);
+    tour.start(0);
+  };
+  try {
+    if (shouldAutoStartTour(localStorage)) {
+      setTimeout(() => {
+        if (!prefsPanel.hidden || !table.hidden || !$("aside").hidden || k.selected || tour.active()) return;
+        tour.start(0);
+      }, 900);
+    }
+  } catch {}
   function frame(ms) {
     const t = Math.max(0, (ms - start) / 1000);
     if (Math.floor(t) !== second) {
@@ -267,7 +304,7 @@ async function startRoom(canvas, context, feed, first) {
       k.frames.forEach((fn) => fn(dt, t, calm, room));
       rig.update(dt);
       // The room drifts by itself after a while, unless the motion stands still.
-      rig.drift?.(dt, calm && !k.rest ? 0 : active ? 0 : ms - lastActive);
+      rig.drift?.(dt, (calm && !k.rest) || tour.active() ? 0 : active ? 0 : ms - lastActive);
       draw(ms);
     } else if (Math.floor(t) !== Math.floor(prev)) {
       // Reconcile helpers even when the table covers WebGL.

@@ -18,10 +18,10 @@ export function cameraRig(renderer, hasGraphics, storageX = -5.2) {
       if (v && views[v]) return v;
     } catch {}
     return "Room";
-  })(), follow, transition;
+  })(), follow, tourBot, transition;
   const small = () => camera.aspect < 0.8;
-  function move(target, off, instant) {
-    transition = { target, off, from: controls.target.clone(), start: camera.position.clone(), elapsed: 0 };
+  function move(target, off, instant, speed = 1.35) {
+    transition = { target, off, from: controls.target.clone(), start: camera.position.clone(), elapsed: 0, speed };
     if (instant || matchMedia("(prefers-reduced-motion: reduce)").matches) update(1, true);
   }
   function viewport(overview) {
@@ -38,6 +38,7 @@ export function cameraRig(renderer, hasGraphics, storageX = -5.2) {
     view = v;
     try { localStorage.setItem(storeKey, v); } catch {}
     follow = null;
+    tourBot = null;
     controls.enablePan = true;
     const [x, y, z, ...off] = views[v];
     const portrait = viewport(v === "Room");
@@ -58,6 +59,7 @@ export function cameraRig(renderer, hasGraphics, storageX = -5.2) {
   function track(b, instant = false) {
     viewport(false);
     follow = b;
+    tourBot = null;
     controls.enablePan = false;
     // Include the hardware behind the workstations and reserve the panel edge.
     const off = small() ? new T.Vector3(1, 9, 11) : new T.Vector3(1.6, 19, 21);
@@ -69,18 +71,41 @@ export function cameraRig(renderer, hasGraphics, storageX = -5.2) {
     const panelSpace = Math.min(3.8, 205 * 14.45 / innerHeight);
     return new T.Vector3(x * .79 + panelSpace, 2.35, .08 * z - .75);
   }
+  function tourFocus(b) {
+    return new T.Vector3(b.model.position.x, 1.05, b.model.position.z);
+  }
+  function tourTo(spot, bot = null, { overview = false, instant = false } = {}) {
+    follow = null;
+    tourBot = bot || null;
+    controls.enablePan = !bot;
+    const portrait = viewport(overview);
+    if (bot) {
+      const off = small() ? new T.Vector3(1.2, 6.8, 9.2) : new T.Vector3(1.6, 7.2, 10.2);
+      move(tourFocus(bot), off, instant, 1.05);
+      return;
+    }
+    const [x, y, z, ox, oy, oz] = spot;
+    const dir = new T.Vector3(ox, oy, oz);
+    const fit = overview ? 1.59 : 1.35;
+    dir.multiplyScalar(Math.max(1, fit / camera.aspect));
+    const lift = overview && !portrait
+      ? 1.25 * (1 - T.MathUtils.smoothstep(camera.aspect, 1.47, 1.65)) : 0;
+    move(new T.Vector3(x, y, z + lift), dir, instant, 1.05);
+  }
   function update(dt, force = false) {
     if (transition) {
       const m = transition;
-      m.elapsed = Math.min(1, m.elapsed + dt * 1.35);
+      m.elapsed = Math.min(1, m.elapsed + dt * (m.speed || 1.35));
       const a = m.elapsed ** 2 * (3 - 2 * m.elapsed);
       if (follow) m.target = focus(follow);
+      else if (tourBot) m.target = tourFocus(tourBot);
       controls.target.lerpVectors(m.from, m.target, a);
       camera.position.lerpVectors(m.start, m.off.clone().add(m.target), a);
       if (force || m.elapsed === 1) transition = null;
-    } else if (follow) {
+    } else if (follow || tourBot) {
       if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-      const delta = focus(follow).sub(controls.target).multiplyScalar(1 - Math.exp(-dt * 7));
+      const targetPos = follow ? focus(follow) : tourFocus(tourBot);
+      const delta = targetPos.sub(controls.target).multiplyScalar(1 - Math.exp(-dt * 7));
       if (delta.lengthSq() < 1e-9) return;
       controls.target.add(delta);
       camera.position.add(delta);
@@ -91,7 +116,7 @@ export function cameraRig(renderer, hasGraphics, storageX = -5.2) {
   // and stops the moment it is spoken to.
   let drifting = false;
   function drift(dt, idle) {
-    const on = idle >= 45_000 && !follow && !transition;
+    const on = idle >= 45_000 && !follow && !tourBot && !transition;
     if (on !== drifting) {
       drifting = on;
       controls.autoRotate = on;
@@ -104,6 +129,7 @@ export function cameraRig(renderer, hasGraphics, storageX = -5.2) {
     const b = document.createElement("button");
     b.textContent = v;
     b.onclick = () => {
+      rig.onNav?.();
       rig.dismiss?.();
       go(v);
     };
@@ -111,10 +137,12 @@ export function cameraRig(renderer, hasGraphics, storageX = -5.2) {
   }
   function resize() {
     if (follow) track(follow, true);
+    else if (tourBot) tourTo(null, tourBot, { instant: true });
     else go(view, true);
   }
-  const rig = { camera, controls, go, update, track, drift, moving: () => !!transition, stop: () => {
+  const rig = { camera, controls, go, update, track, tourTo, drift, moving: () => !!transition, stop: () => {
     follow = null;
+    tourBot = null;
     controls.enablePan = true;
   }, reset: () => go(view) };
   addEventListener("resize", resize);
