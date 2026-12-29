@@ -1,4 +1,4 @@
-// Pure style and theme definitions for Wave 1 room customization.
+// Pure style and theme definitions for room customization (Waves 1 & 2).
 // No DOM or Three.js dependencies so Node unit tests can cover validation.
 
 export const STYLES = {
@@ -8,6 +8,10 @@ export const STYLES = {
   shelf: ["credenza", "library", "vinyl", "filing", "gallery"],
   desk: ["modern", "crt", "dual", "ultrawide", "mainframe"],
   cpu: ["blades", "glass", "copper", "deck", "obsidian"],
+  ram: ["grid", "dimm", "core", "blocks"],
+  net: ["switches", "patchbay", "glass", "dishes"],
+  gpu: ["shroud", "industrial", "liquid", "blower"],
+  battery: ["wall", "cylinder", "rugged", "bench"],
   motion: ["auto", "full", "calm"],
   pastime: ["mix", "coffee", "book", "quiet", "bare"]
 };
@@ -22,10 +26,14 @@ export const DEFAULTS = {
   lounge: "petrol",
   shelf: "credenza",
   desk: "modern",
-  cpu: "blades"
+  cpu: "blades",
+  ram: "grid",
+  net: "switches",
+  gpu: "shroud",
+  battery: "wall"
 };
 
-const VISUAL_KEYS = ["mood", "floor", "lounge", "shelf", "desk", "cpu"];
+const VISUAL_KEYS = ["mood", "floor", "lounge", "shelf", "desk", "cpu", "ram", "net", "gpu", "battery"];
 
 export const THEMES = {
   workshop: {
@@ -35,7 +43,11 @@ export const THEMES = {
     lounge: "petrol",
     shelf: "credenza",
     desk: "modern",
-    cpu: "blades"
+    cpu: "blades",
+    ram: "grid",
+    net: "switches",
+    gpu: "shroud",
+    battery: "wall"
   },
   midnight: {
     label: "Midnight Studio",
@@ -44,7 +56,11 @@ export const THEMES = {
     lounge: "midnight",
     shelf: "vinyl",
     desk: "dual",
-    cpu: "obsidian"
+    cpu: "obsidian",
+    ram: "dimm",
+    net: "dishes",
+    gpu: "industrial",
+    battery: "rugged"
   },
   retro: {
     label: "Retro Lab",
@@ -53,7 +69,11 @@ export const THEMES = {
     lounge: "cognac",
     shelf: "filing",
     desk: "crt",
-    cpu: "copper"
+    cpu: "copper",
+    ram: "core",
+    net: "patchbay",
+    gpu: "blower",
+    battery: "bench"
   },
   nordic: {
     label: "Nordic",
@@ -62,7 +82,11 @@ export const THEMES = {
     lounge: "sage",
     shelf: "gallery",
     desk: "ultrawide",
-    cpu: "glass"
+    cpu: "glass",
+    ram: "blocks",
+    net: "glass",
+    gpu: "liquid",
+    battery: "cylinder"
   }
 };
 

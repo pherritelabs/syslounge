@@ -62,6 +62,8 @@ async function startRoom(canvas, context, feed, first) {
   const prefsPanel = $("#preferences"), settings = $("#settings"), closeSettingsBtn = $("#close-settings");
   const extras = $("#extras"), pastime = $("#pastime"), mood = $("#mood");
   const floor = $("#floor"), lounge = $("#lounge"), shelf = $("#shelf"), desk = $("#desk"), cpu = $("#cpu");
+  const ram = $("#ram"), net = $("#net"), gpu = $("#gpu"), bat = $("#battery");
+  const gpuField = $("#gpu-field"), batteryField = $("#battery-field");
   const over = $("#over"), motion = $("#motion");
   const themeButtons = [...prefsPanel.querySelectorAll("[data-theme]")];
   const metersPanel = $("#meters");
@@ -82,6 +84,10 @@ async function startRoom(canvas, context, feed, first) {
     shelf.value = p.shelf;
     desk.value = p.desk;
     cpu.value = p.cpu;
+    ram.value = p.ram;
+    net.value = p.net;
+    gpu.value = p.gpu;
+    bat.value = p.battery;
     const active = matchingTheme(p);
     for (const btn of themeButtons) btn.setAttribute("aria-pressed", String(btn.dataset.theme === active));
   };
@@ -95,7 +101,11 @@ async function startRoom(canvas, context, feed, first) {
     lounge: lounge.value,
     shelf: shelf.value,
     desk: desk.value,
-    cpu: cpu.value
+    cpu: cpu.value,
+    ram: ram.value,
+    net: net.value,
+    gpu: gpu.value,
+    battery: bat.value
   });
   k.preferences = resolvePreferences(saved);
   writeControls(k.preferences);
@@ -106,14 +116,16 @@ async function startRoom(canvas, context, feed, first) {
   };
   paintMood();
   const d = first, plan = layout(d), rig = cameraRig(renderer, d.gpus.length, plan.front.storageX);
+  gpuField.hidden = !d.gpus.length;
+  batteryField.hidden = !d.battery;
   const roomStudio = studio(k, renderer, plan, { floor: k.preferences.floor, bare: k.preferences.pastime === "bare" });
   const roomHardware = hardware(k, d, k.preferences);
   const roomWorkshop = workshop(k, plan, k.preferences);
-  network(k, d);
-  graphics(k, d);
+  const roomNetwork = network(k, d, k.preferences);
+  const roomGraphics = graphics(k, d, k.preferences);
   storage(k, d, plan);
   servers(k, d, plan);
-  battery(k, d, plan);
+  const roomBattery = battery(k, d, plan, k.preferences);
   const setDoorBots = door(k);
   k.finish();
   k.retune = shadows(scene, renderer);
@@ -169,6 +181,10 @@ async function startRoom(canvas, context, feed, first) {
     if (prev.desk !== next.desk) roomWorkshop.setDesk(next.desk);
     if (prevBare !== nextBare) roomWorkshop.setDecor(nextBare);
     if (prev.cpu !== next.cpu) roomHardware.setCpu(next.cpu);
+    if (prev.ram !== next.ram) roomHardware.setRam(next.ram);
+    if (prev.net !== next.net) roomNetwork.setNet(next.net);
+    if (prev.gpu !== next.gpu && d.gpus.length) roomGraphics.setGpu(next.gpu);
+    if (prev.battery !== next.battery && d.battery) roomBattery.setBattery(next.battery);
     k.retune?.(next);
     k.setMeters?.(next.meters);
     renderer.shadowMap.needsUpdate = true;

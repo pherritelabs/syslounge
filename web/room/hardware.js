@@ -234,11 +234,61 @@ export function hardware(k, d, prefs = {}) {
   const unit = Math.max(1, 2 ** Math.ceil(Math.log2(gigabytes / 128)));
   const count = Math.ceil(gigabytes / unit);
   const cols = Math.ceil(Math.sqrt(count)), depth = Math.ceil(count / cols);
-  box(ink, -0.92, 0.33, -3.8, 4.72, 0.66, 4.87, 0.15);
   pick("Memory", -0.92, 0.55, -3.8, 4.72, 1.1, 4.87);
-  lights(k, new RoundedBoxGeometry(1, 1, 1, 1, 0.14), Array.from({ length: count }, (_, i) => [-0.92 + ((i % cols + 0.5) / cols -
-  0.5) * 4.36, 0.701, -3.8 + ((Math.floor(i / cols) + 0.5) / depth - 0.5) * 4.42, 3.52 / cols, 0.135, 3.33 / depth]), (d2) => memory(
-  d2, count));
+
+  const setRam = k.slot((sk, style = "grid") => {
+    const cellX = (i) => -0.92 + ((i % cols + 0.5) / cols - 0.5) * 4.36;
+    const cellZ = (i) => -3.8 + ((Math.floor(i / cols) + 0.5) / depth - 0.5) * 4.42;
+    const cw = 3.52 / cols, cd = 3.33 / depth;
+
+    if (style === "dimm") {
+      // Standing vertical DIMM modules in slotted sockets with glowing top light bars.
+      sk.box("#16202a", -0.92, 0.19, -3.8, 4.72, 0.38, 4.87, 0.1);
+      for (let r = 0; r < depth; r++) {
+        const rz = -3.8 + ((r + 0.5) / depth - 0.5) * 4.42;
+        sk.box("#273544", -0.92, 0.42, rz, 4.48, 0.1, cd * 0.62, 0.02);
+      }
+      const bars = Array.from({ length: count }, (_, i) => {
+        const x = cellX(i), z = cellZ(i);
+        const w = cw * 0.84, d2 = Math.min(cd * 0.46, 0.24);
+        sk.box("#243240", x, 0.86, z, w, 0.84, d2, 0.025);
+        sk.box("#3a4c5e", x, 0.86, z + d2 * 0.52, w * 0.9, 0.72, 0.02, 0.008);
+        return [x, 1.32, z, w * 0.92, 0.09, d2 * 0.85];
+      });
+      lights(sk, new T.BoxGeometry(), bars, (d2) => memory(d2, count));
+    } else if (style === "core") {
+      // Dark core-memory deck framed by brass rails dividing recessed glowing cells.
+      sk.box("#1c2329", -0.92, 0.33, -3.8, 4.72, 0.66, 4.87, 0.1);
+      for (const sx of [-1, 1]) sk.box(gold, -0.92 + sx * 2.34, 0.68, -3.8, 0.08, 0.06, 4.84, 0.02);
+      for (const sz of [-1, 1]) sk.box(gold, -0.92, 0.68, -3.8 + sz * 2.41, 4.74, 0.06, 0.08, 0.02);
+      for (let c = 1; c < cols; c++) {
+        const x = -0.92 + (c / cols - 0.5) * 4.36;
+        sk.box(gold, x, 0.685, -3.8, 0.045, 0.04, 4.5, 0.01);
+      }
+      for (let r = 1; r < depth; r++) {
+        const z = -3.8 + (r / depth - 0.5) * 4.42;
+        sk.box(steel, -0.92, 0.685, z, 4.46, 0.04, 0.045, 0.01);
+      }
+      const cells = Array.from({ length: count }, (_, i) => [cellX(i), 0.695, cellZ(i), cw * 0.78, 0.09, cd * 0.78]);
+      lights(sk, new T.BoxGeometry(), cells, (d2) => memory(d2, count));
+    } else if (style === "blocks") {
+      // Frosted translucent acrylic blocks lit from beneath.
+      sk.box("#293440", -0.92, 0.25, -3.8, 4.72, 0.5, 4.87, 0.12);
+      const glassMat = new T.MeshStandardMaterial({ color: "#cfe3f2", transparent: true, opacity: 0.28, roughness: 0.16, depthWrite: false });
+      const pads = Array.from({ length: count }, (_, i) => {
+        const x = cellX(i), z = cellZ(i);
+        sk.mesh(new RoundedBoxGeometry(cw * 0.96, 0.42, cd * 0.96, 1, 0.06), glassMat, x, 0.74, z);
+        return [x, 0.56, z, cw * 0.84, 0.11, cd * 0.84];
+      });
+      lights(sk, new RoundedBoxGeometry(1, 1, 1, 1, 0.14), pads, (d2) => memory(d2, count));
+    } else {
+      // Default: flat light grid on dark plinth.
+      sk.box(ink, -0.92, 0.33, -3.8, 4.72, 0.66, 4.87, 0.15);
+      lights(sk, new RoundedBoxGeometry(1, 1, 1, 1, 0.14), Array.from({ length: count }, (_, i) => [cellX(i), 0.701, cellZ(i), cw, 0.135, cd]), (d2) => memory(d2, count));
+    }
+  });
+
+  setRam(prefs.ram || "grid");
   k.anchor("Processor", -8.08, 1.2, -3.8, 9.3, 2.6, 4.9);
-  return { setCpu };
+  return { setCpu, setRam };
 }
