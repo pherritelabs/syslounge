@@ -175,15 +175,18 @@ export function studio({ scene, mesh, meterMesh, slot }, renderer, plan, { floor
       g.rect(xMin, 1.96, woodRight - xMin, zMax - 1.96);
       g.clip();
       if (style === "herringbone") {
-        const bw = 1.05, bh = 0.35;
+        const bw = 1.05, bh = 0.35, stepX = (bw + bh) * 0.5;
+        const dxMin = xMin + 13, dxMax = woodRight + 13, dzMax = zMax - 1.96;
+        const rxMin = (dxMin - dzMax) / Math.SQRT2, rxMax = dxMax / Math.SQRT2;
+        const ryMin = dxMin / Math.SQRT2, ryMax = (dxMax + dzMax) / Math.SQRT2;
+        const r0 = Math.floor(ryMin / bh) - 2, r1 = Math.ceil(ryMax / bh) + 2;
+        const c0 = Math.floor(rxMin / stepX) - 2, c1 = Math.ceil(rxMax / stepX) + 2;
         g.translate(-13, 1.96);
         g.rotate(-Math.PI / 4);
-        const r0 = isFaded ? -40 : -28, r1 = isFaded ? 44 : 28;
-        const c0 = isFaded ? -28 : -18, c1 = isFaded ? 56 : 38;
         let idx = 0;
         for (let row = r0; row < r1; row++) {
           for (let col = c0; col < c1; col++) {
-            const x = col * (bw + bh) * 0.5 + (row & 1 ? bw * 0.5 : 0);
+            const x = col * stepX + (row & 1 ? bw * 0.5 : 0);
             const y = row * bh;
             g.fillStyle = f.planks[(Math.abs(row * 5 + col * 3 + idx) % f.planks.length)];
             g.fillRect(x, y, bw, bh);
