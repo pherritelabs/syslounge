@@ -144,19 +144,6 @@ fn ended(piece: &[u8]) -> bool {
         .any(|pair| pair[0] == [0u8; 2] && pair[1] == [0u8; 2])
 }
 
-// The peb of a program, from the tables of the system.
-#[link(name = "ntdll")]
-unsafe extern "system" {
-    // The class 0 asks for the basic facts of a program.
-    fn NtQueryInformationProcess(
-        handle: HANDLE,
-        class: u32,
-        information: *mut Basic,
-        length: u32,
-        returned: *mut u32,
-    ) -> i32;
-}
-
 /// The facts about a program that stand in the memory it was started with. Only
 /// the peb is read out of them.
 #[repr(C)]
@@ -169,7 +156,9 @@ struct Basic {
     id: usize,
 }
 
+/// The peb of a program, from the tables of the system.
 fn peb_of(handle: HANDLE) -> Option<*mut u8> {
+    use windows_sys::Wdk::System::Threading::NtQueryInformationProcess;
     let mut basic = Basic {
         exit: 0,
         spare: 0,
@@ -183,7 +172,7 @@ fn peb_of(handle: HANDLE) -> Option<*mut u8> {
         NtQueryInformationProcess(
             handle,
             0,
-            &mut basic,
+            &mut basic as *mut _ as *mut _,
             size_of::<Basic>() as u32,
             &mut returned,
         )

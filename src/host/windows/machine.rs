@@ -129,12 +129,23 @@ impl MachineReader {
 
 /// The step times of every processor thread, since the PC started.
 fn thread_steps() -> Vec<StepTimes> {
+    use windows_sys::Wdk::System::SystemInformation::{
+        NtQuerySystemInformation, SystemProcessorPerformanceInformation,
+    };
     let mut steps = Vec::new();
     let mut size = (STEPS_SIZE * 512) as u32;
     for _ in 0..2 {
         let mut buffer = vec![0u8; size as usize];
         let mut returned = 0u32;
-        if query_steps(buffer.as_mut_ptr(), size, &mut returned) == 0 {
+        let status = unsafe {
+            NtQuerySystemInformation(
+                SystemProcessorPerformanceInformation,
+                buffer.as_mut_ptr() as *mut _,
+                size,
+                &mut returned,
+            )
+        };
+        if status != 0 {
             return steps;
         }
         let count = returned as usize / STEPS_SIZE;
@@ -157,21 +168,6 @@ fn thread_steps() -> Vec<StepTimes> {
         size = returned + STEPS_SIZE as u32 * 16;
     }
     steps
-}
-
-/// Asks the kernel for the step times of every processor thread. The class 8
-/// asks for their performance.
-fn query_steps(buffer: *mut u8, size: u32, returned: *mut u32) -> i32 {
-    #[link(name = "ntdll")]
-    unsafe extern "system" {
-        fn NtQuerySystemInformation(
-            class: u32,
-            buffer: *mut core::ffi::c_void,
-            size: u32,
-            returned: *mut u32,
-        ) -> i32;
-    }
-    unsafe { NtQuerySystemInformation(8, buffer as *mut _, size, returned) }
 }
 
 /// How much memory is in the PC, and how much of it is in use.
@@ -262,8 +258,9 @@ mod tests {
         let mut reader = MachineReader::new();
         let reading = reader.read(Duration::ZERO);
         assert!(reader.facts.is_some());
-        assert_eq!(reading.loads, Vec::<f32>::new());
-        // In Wine the name may stay empty, but the first read fills the facts.
+        // The first reading has the thread count, but no time to compare yet.
+        assert!(!reading.loads.is_empty());
+        assert!(reading.loads.iter().all(|load| *load == 0.0));
         assert!(reader.machine().memory_total > 0);
     }
 
